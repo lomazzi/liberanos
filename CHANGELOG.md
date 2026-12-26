@@ -2,88 +2,94 @@
 
 ## 0.3.3 - 26/12/2026
 
-- Cruscotto completo su `/cruscotto/`: panoramica (spesa OpenRouter, tetto della chiave, memoria, disco, programmi della chat, ultime operazioni), nome, aspetto e stile delle risposte, modelli e prezzi (anche a mano), chiavi, potenziamenti con matrice per account, account, copie di sicurezza, aggiornamenti firmati, rapporto diagnostico, disinstallazione.
-- Le richieste del Cruscotto passano da una coda: il servizio senza privilegi scrive un file, systemd avvia `azioni.sh` come root, che ricontrolla e applica un passo alla volta. Ogni operazione mostra passi e sotto-operazioni come l'installazione; un errore dice il passo e il motivo e non lascia nulla a metà.
-- Account dal Cruscotto: creazione (password da stdin), nuova password (hash fatto dalla stessa libreria di LibreChat, sessioni chiuse), amministratori, eliminazione; l'ultimo amministratore resta.
-- Copie di sicurezza ogni notte e a mano: MongoDB, indici pgvector, file e configurazione in un solo .tar.gz in `/var/lib/liberanos/salvataggi`, scaricabile dal Cruscotto. Spazio controllato prima di partire, con le cifre nel messaggio. Ripristino dal terminale (`ripristina.sh`) con parola di conferma.
-- Aggiornamenti: `aggiorna.sh` controlla le release firmate sul repository, verifica la firma, installa accanto alla versione attuale, riscrive i servizi e riallinea la chat; la versione precedente resta per tornare indietro. Si può aggiornare anche da una cartella locale (`--da`).
-- Rapporto diagnostico con chiavi, gettoni ed email mascherati.
-- Stato del Cruscotto riletto ogni dieci minuti e dopo ogni operazione; le copie e i rapporti sono leggibili dal servizio solo tramite il gruppo `liberanos-copie`.
-- La password di MongoDB non passa più tra gli argomenti dei comandi: gli script si autenticano dentro il container con le sue variabili, mongodump e mongorestore la leggono da un file temporaneo del container.
-- Logo di Liberanos nelle pagine, icona nella barra in alto e favicon.
-- Pubblicazione da Windows con `strumenti/pubblica.ps1`: chiave di firma, rilascio firmato, repository, release e GitHub Pages in un solo comando. La pagina della riga di avvio si genera in `docs/` anche da `crea_rilascio.sh`. `.gitattributes` tiene il fine riga LF.
+**Cruscotto**
+
+- Il Cruscotto (`/cruscotto/`) adesso è completo. Nella panoramica si vedono spesa su OpenRouter, tetto della chiave, RAM, disco, stato dei container e ultime operazioni; i dati si aggiornano ogni 10 minuti e dopo ogni modifica.
+- Si cambiano nome, logo e frase di benvenuto della chat, e lo stile delle risposte. Ci sono quattro stili di partenza (formale, cordiale, conciso, didattico) da modificare a piacere.
+- Modelli: aggiunta, rimozione, nome mostrato, predefinito. Se non si vuole il prezzo di OpenRouter lo si può scrivere a mano.
+- Account: creazione, cambio password, nomina o rimozione di un amministratore, eliminazione. L'ultimo amministratore non si può togliere.
+- Le modifiche non le esegue la pagina. La pagina lascia una richiesta, systemd lancia `azioni.sh` come root, che ricontrolla i dati e la esegue. Nel frattempo si vedono passi e sotto-passi come nell'installazione, e se qualcosa va storto si vede dove e perché.
+
+**Copie, aggiornamenti, diagnosi**
+
+- Copia di sicurezza automatica ogni notte, più quelle fatte a mano. Contiene MongoDB, indici dei documenti, file caricati e configurazione. Le copie stanno in `/var/lib/liberanos/salvataggi` e si scaricano dal Cruscotto. Prima di partire viene controllato lo spazio libero.
+- Il ripristino si fa solo da terminale con `ripristina.sh`, di proposito, perché sovrascrive tutto.
+- `aggiorna.sh` cerca le nuove release su GitHub, controlla la firma e installa la versione nuova lasciando sul server la precedente. Con `--da` aggiorna da una cartella locale.
+- Rapporto diagnostico da scaricare e mandare a chi fa assistenza, con chiavi, token ed email oscurati.
+
+**Altro**
+
+- La password di MongoDB resta dentro il container e non compare tra gli argomenti dei comandi.
+- Logo nelle pagine, icona in alto e favicon.
+- `strumenti/pubblica.ps1` per pubblicare i rilasci da Windows. Aggiunto `.gitattributes` per tenere i file con fine riga LF.
 
 ## 0.3.2 - 26/12/2026
 
-- Potenziamenti facoltativi, decisi dall'amministratore: ricerca sul web con riordino Jina o Cohere, domande sui documenti (RAG con pgvector e rag_api, indici tramite OpenRouter o OpenAI; solo versione completa), lettura dei documenti scansionati con Mistral OCR, voce (dettatura e lettura), immagini (OpenAI, Gemini o Flux), calcoli con Wolfram|Alpha. Le chiavi si verificano prima di essere usate, dove il servizio lo permette.
-- Permessi per account: ogni combinazione diventa un ruolo di LibreChat; c'è una riga per gli account nuovi; gli amministratori hanno sempre tutto. Gli assistenti pronti «Immagini» e «Calcoli» si creano a nome dell'amministratore e si condividono solo con i ruoli che li hanno.
-- Stile delle risposte comune a tutti i modelli, prima delle loro istruzioni.
-
+- Potenziamenti facoltativi, decisi dall'amministratore: ricerca web con Tavily (e riordino dei risultati con Jina o Cohere), domande sui documenti (RAG con pgvector e rag_api, solo versione completa), OCR con Mistral, voce con OpenAI, immagini con OpenAI, Gemini o Flux, calcoli con Wolfram|Alpha.
+- Le chiavi dei potenziamenti vengono provate prima di salvarle, dove il servizio lo permette.
+- Permessi per account: l'amministratore sceglie chi può usare cosa, e c'è una riga per gli account nuovi. Gli amministratori hanno sempre tutto.
+- Assistenti già pronti «Immagini» e «Calcoli», visibili solo a chi ha il permesso.
+- Stile delle risposte comune a tutti i modelli.
 
 ## 0.3.1 - 25/12/2026
 
-- Installazione più parlante: ogni passo elenca le sue sotto-operazioni, ognuna con segno, nota e barra. Le immagini si scaricano una alla volta con la percentuale degli strati; Python, Node.js e Bun della sandbox si copiano uno alla volta con i megabyte; i container in avvio mostrano stato e secondi; anche Docker, nginx, amministratore e verifica finale hanno le loro righe.
-- Nel terminale le sotto-operazioni compaiono man mano che finiscono, sotto il loro passo; la rotellina dice quella in corso con la percentuale.
+- Durante l'installazione ogni passo mostra le sue sotto-operazioni con una barra propria: le immagini scaricate una per una, Python, Node.js e Bun copiati uno per uno, i container che partono.
+- Anche nel terminale le sotto-operazioni compaiono man mano.
 
 ## 0.3.0 - 25/12/2026
 
-- Procedura guidata completa nel browser, passi da 3 a 8: nome, frase di benvenuto e logo della chat; chiave OpenRouter verificata subito (con il tetto di spesa della chiave) e chiave Tavily facoltativa verificata con una ricerca; modelli scelti dall'elenco di OpenRouter con i prezzi letti al momento (consigliati e elenco completo con ricerca, uno predefinito, nomi modificabili); amministratore; dominio facoltativo, controllato nel DNS; riepilogo e installazione.
-- Ogni salvataggio e ogni verifica mostrano una barra che scorre, cosa si sta facendo e i secondi trascorsi.
-- Installazione della chat (installa_chat.sh) avviata da systemd quando la pagina lo chiede: il servizio della pagina resta senza privilegi, root rilegge e ricontrolla i dati prima di usarli. Dodici passi visibili nella pagina e nel terminale di partenza, con «Riprova» che salta ciò che c'è già.
-- Server vuoto: memoria virtuale e fail2ban; Docker dai pacchetti del sistema (o dal repository ufficiale come ultima strada); nginx prende 80 e 443 con lo stesso certificato, la chat su /, la procedura su /cruscotto/. Dominio facoltativo con certificato proprio; se non va, la chat resta sull'IP con un avviso.
-- Server già in uso: il file nginx del sottodominio diventa quello della chat; gli altri siti non si toccano.
-- Versione completa: esecuzione del codice in NsJail solo per l'amministratore; se non parte, la chat funziona senza.
-- Password dell'amministratore passata alla chat da stdin, mai tra gli argomenti; a installazione finita password e chiavi spariscono dalla cartella della pagina.
-- Le sessioni della pagina sopravvivono ai riavvii del servizio. I rinnovi dei certificati passano da dopo_rinnovo.sh, che sa chi usa il certificato.
-- I programmi di base che mancano (curl, python3, openssl, certificati, iproute2, util-linux…) si installano da soli, con l'attesa visibile, prima di usarli: nelle righe di avvio, in scarica.sh e in avvia.sh. apt aspetta fino a 10 minuti se gli aggiornamenti automatici di un server appena nato tengono il blocco.
-- disinstalla.sh toglie anche la chat (container, volumi, immagini, dati), la memoria virtuale e rimette il sito predefinito di nginx.
+- Procedura guidata completa nel browser, passi da 3 a 8: nome e logo, chiave OpenRouter verificata subito, chiave Tavily facoltativa, modelli scelti dall'elenco di OpenRouter con i prezzi aggiornati, amministratore, dominio facoltativo.
+- Installazione della chat con `installa_chat.sh`, lanciato da systemd quando la pagina lo chiede. La pagina gira senza privilegi e root ricontrolla i dati prima di usarli. Dodici passi visibili nella pagina e nel terminale; «Riprova» salta quello che è già fatto.
+- Server vuoto: swap, fail2ban, Docker, nginx su 80 e 443, chat su `/` e procedura su `/cruscotto/`. Il dominio è facoltativo e ha un certificato suo.
+- Server già in uso: si modifica solo il file nginx del sottodominio, gli altri siti restano come sono.
+- Versione completa: esecuzione del codice in NsJail, solo per l'amministratore. Se non parte, la chat funziona lo stesso.
+- La password dell'amministratore arriva a LibreChat via stdin. Finita l'installazione, password e chiavi vengono cancellate dalla cartella della pagina.
+- I programmi di base che mancano (curl, python3, openssl, certificati…) vengono installati prima di usarli. Se apt è occupato dagli aggiornamenti automatici aspetta fino a 10 minuti.
+- `disinstalla.sh` toglie anche la chat con i suoi dati e lo swap, e rimette il sito predefinito di nginx.
 
 ## 0.2.3 - 25/12/2026
 
-- Rotellina | / - \ con i secondi trascorsi durante ogni attesa sul terminale: controllo, certbot, certificato, avvio del servizio, passaggio a https, attese della cartella web. A lavoro finito resta [OK ] oppure [ X ].
-- Gli indirizzi senza slash finale (/benvenuto, /accesso, /controllo) rimandano alla versione con lo slash; un indirizzo sbagliato mostra una pagina «non trovata» con il ritorno all'inizio, non più una pagina bianca.
+- Spinner con i secondi trascorsi in ogni attesa sul terminale, con [OK ] o [ X ] alla fine.
+- Gli indirizzi senza la barra finale (/benvenuto, /accesso, /controllo) funzionano. Un indirizzo sbagliato porta a una pagina «non trovata» e non più a una pagina bianca.
 
 ## 0.2.2 - 25/12/2026
 
-- Pagina di benvenuto all'apertura della procedura: logo, cosa farà la procedura passo per passo, cosa serve, cosa sapere; lingua scelta in alto (predefinita quella del browser). «Prosegui» si attiva solo dopo aver letto fino in fondo; «Esci» spiega come rimuovere la preparazione o cancellare il server.
-- Pagina finale della versione di prova riscritta: non sembra più un lavoro in corso («prossima versione» al posto di «in preparazione»).
-- Il passo 3 diventa «Chiavi dei servizi» (OpenRouter e potenziamenti facoltativi).
-- Gli elementi nascosti non compaiono più come riquadri vuoti.
+- Pagina di benvenuto: cosa farà la procedura, cosa serve, scelta della lingua. «Prosegui» si attiva solo dopo aver letto fino in fondo, «Esci» spiega come togliere tutto.
+- Il passo 3 si chiama «Chiavi dei servizi».
+- Corretti i riquadri vuoti che comparivano al posto degli elementi nascosti.
 
 ## 0.2.1 - 25/12/2026
 
-- Il controllo scambiava la propria pagina del rapporto (in ascolto sulla porta 80) per un altro server web e bloccava un server vuoto: ora la riconosce e la ignora. Trovato nella prima prova su un VPS reale (Ubuntu 26.04).
-- Sul terminale un passo poteva comparire due volte: lettura e conteggio dei passi ora avvengono insieme.
+- Corretto: il controllo scambiava la propria pagina del rapporto (sulla porta 80) per un altro server web e bloccava un server vuoto. Visto alla prima prova su un VPS vero con Ubuntu 26.04.
+- Corretto: nel terminale un passo poteva comparire due volte.
 
 ## 0.2.0 - 25/12/2026
 
-Pacchetto rifatto per intero.
+Pacchetto rifatto da capo.
 
-- Il controllo distingue server vuoto, server già in uso gestibile (nginx, oppure solo container) e blocco; su un server in uso misura la memoria libera e non promette modifiche a swap e ora di sistema.
-- avvia.sh: un solo punto di partenza per riga «user data», console e cartella web. Fino al superamento del controllo tutto resta in /run.
-- scarica.sh: download del rilascio verificato con firma Ed25519 (OpenSSL); la riga di avvio verifica a sua volta l'impronta di scarica.sh.
-- Certificato Let's Encrypt sull'indirizzo IP (profilo shortlived) o sul sottodominio, con certbot in cartella e configurazione proprie; rinnovo automatico.
-- Servizio della procedura in https con codice di accesso (scrypt), limiti sui tentativi, controllo dell'origine; con systemd gira con utente dinamico e credenziali passate da systemd.
-- Server già in uso: avviso, due conferme, parola tradotta (INSTALLA, INSTALL, INSTALLER, INSTALLIEREN), registro dell'accettazione in /var/lib/liberanos/accettazione.json.
-- nginx: un solo file per il sottodominio, provato prima di ogni ricarica, ripristino automatico se qualcosa non va.
-- Cartella web (PHP): prova di proprietà con file da caricare, primo controllo, comando root con gettone, seconda conferma dopo il controllo completo, rimozione finale blindata.
-- Pagina della riga di avvio con codice generato nel browser.
-- disinstalla.sh: annulla a ritroso le modifiche registrate.
-- Strumenti per generare la chiave di firma e preparare i rilasci.
+- Il controllo distingue server vuoto, server già in uso (con nginx o solo container) e server non adatto.
+- `avvia.sh` è l'unico punto di partenza per riga «user data», console e cartella web. Finché il controllo non è superato non si scrive nulla fuori da `/run`.
+- `scarica.sh` scarica il rilascio e ne verifica la firma Ed25519; la riga di avvio verifica prima l'impronta di `scarica.sh`.
+- Certificato Let's Encrypt sull'IP o sul sottodominio, con certbot in una cartella sua e rinnovo automatico.
+- Procedura in https con codice di accesso (scrypt), limite ai tentativi e controllo dell'origine.
+- Server già in uso: avviso, due conferme e parola da scrivere (INSTALLA, INSTALL, INSTALLER, INSTALLIEREN).
+- nginx: un solo file per il sottodominio, provato prima di ricaricare, rimesso com'era se qualcosa non va.
+- Cartella web in PHP per chi installa via FTP.
+- Pagina della riga di avvio, con il codice generato nel browser.
+- `disinstalla.sh` annulla le modifiche registrate, dall'ultima alla prima.
+- Script per creare la chiave di firma e preparare i rilasci.
 
 ## 0.1.1 - 25/12/2026
 
-- Avanzamento visibile: barra e «Passo N di 13» nel browser, con le voci che compaiono man mano; sul terminale una riga per ogni passo (e per ogni servizio contattato).
-- Ogni comando esterno ha un limite di tempo. Se un passo resta immobile per 2 minuti, o il controllo supera i 7 minuti, viene fermato con tutti i suoi processi.
-- Errori chiari: riquadro rosso con il passo in cui si è fermato, il dettaglio tecnico e le voci già verificate; lo stesso sul terminale e nel testo di «Copia rapporto».
-- Avviso nella pagina se il server smette di rispondere, e avviso giallo se un passo dura più del previsto.
-- Velocità del disco non misurabile: ora viene segnalata invece di sparire dal rapporto.
-- Per provare le segnalazioni: LIBERANOS_PROVA_GUASTO=errore:6 oppure fermo:9 (dalla 0.2.0 con avvia.sh --solo-controllo).
+- Avanzamento visibile nel browser (barra e «Passo N di 13») e nel terminale.
+- Limite di tempo su ogni comando esterno: un passo fermo da 2 minuti, o un controllo che supera i 7, viene interrotto.
+- Gli errori dicono in quale passo si è fermato e perché, nella pagina, nel terminale e in «Copia rapporto».
+- Per provare le segnalazioni di errore: `LIBERANOS_PROVA_GUASTO=errore:6` oppure `fermo:9`.
 
 ## 0.1.0 - 25/12/2026
 
-Prima base di Liberanos, nata dall'esperienza di ISIDORO (dicembre 2026).
+Prima base di Liberanos, partendo da quello che avevo fatto con ISIDORO.
 
-- Controllo del server: verifica sistema, virtualizzazione, processore, memoria, disco, porte libere, kernel, connessioni, indirizzo, ora, swap e velocità del disco, senza modificare nulla. Esito: installazione completa, versione leggera o blocco.
-- Pagina del rapporto temporanea (in RAM, si spegne da sola) con voci verdi, gialle e rosse e pulsante «Copia rapporto». Lo stesso rapporto compare anche sul terminale.
-- Sistema delle lingue: italiano di riferimento, inglese, francese e tedesco; selettore con bandiera; istruzioni e verifica per aggiungere nuove lingue.
+- Controllo del server (sistema, processore, memoria, disco, porte, rete, ora, swap) senza modificare nulla. Esito: versione completa, versione leggera o blocco.
+- Pagina del rapporto temporanea, con voci verdi, gialle e rosse e il pulsante «Copia rapporto». Lo stesso rapporto compare nel terminale.
+- Lingue: italiano di riferimento, inglese, francese e tedesco, con selettore e bandiere.
