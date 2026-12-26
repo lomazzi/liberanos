@@ -1,5 +1,11 @@
 # Registro delle versioni
 
+## 0.3.4 - 26/12/2026
+
+- Nuovo logo e nuova icona: il gabbiano con la chiave. Nella barra in alto l'icona va direttamente sul blu, nelle favicon resta su fondo bianco.
+- In italiano tutte le pagine e i messaggi danno del tu, in tedesco del «du». Il francese resta al «vous».
+- Corretto: all'avvio compariva un errore di `find` sulla cartella `lingue/bandiere`, che nel repository mancava perché vuota. Innocuo, ma non deve comparire.
+
 ## 0.3.3 - 26/12/2026
 
 **Cruscotto**

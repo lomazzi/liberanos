@@ -20,7 +20,7 @@
 </head>
 <body>
   <header class="testata">
-    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="36" height="36"><span data-traduci="comune.liberanos">Liberanos</span></span>
+    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="54" height="40"><span data-traduci="comune.liberanos">Liberanos</span></span>
     <span class="sottotitolo" data-traduci="accesso.titolo">Procedura guidata</span>
     <span class="spazio"></span>
     <div id="lingua"></div>
@@ -41,17 +41,17 @@
         <!-- 3. nome e aspetto -->
         <section class="scheda pannello" data-passo="aspetto" hidden>
           <div class="intestazione"><div class="titoli">
-            <h1 data-traduci="procedura.passo.aspetto">Nome e aspetto</h1>
+            <h1 data-traduci="procedura.passo.aspetto">Nome e aspetto della chat</h1>
             <p class="spiegazione" data-traduci="procedura.aspetto.spiegazione"></p>
           </div></div>
           <form class="modulo" id="modulo-aspetto" novalidate>
             <label for="nome-chat" data-traduci="procedura.aspetto.nome">Nome della chat</label>
             <input class="campo normale" id="nome-chat" maxlength="40" autocomplete="off" required>
             <p class="nota-piccola" data-traduci="procedura.aspetto.nome_nota"></p>
-            <label for="saluto-chat" data-traduci="procedura.aspetto.saluto">Frase di benvenuto</label>
+            <label for="saluto-chat" data-traduci="procedura.aspetto.saluto">Frase di benvenuto (facoltativa)</label>
             <input class="campo normale largo" id="saluto-chat" maxlength="160" autocomplete="off">
             <p class="nota-piccola" data-traduci="procedura.aspetto.saluto_nota"></p>
-            <span class="etichetta" data-traduci="procedura.aspetto.logo">Logo</span>
+            <span class="etichetta" data-traduci="procedura.aspetto.logo">Logo (facoltativo)</span>
             <div class="riga-logo">
               <div class="anteprima-logo" id="anteprima-logo"><span id="iniziale-logo">L</span><img id="immagine-logo" alt="" hidden></div>
               <div class="comandi-logo">
@@ -93,7 +93,7 @@
         <!-- 5. modelli -->
         <section class="scheda pannello" data-passo="modelli" hidden>
           <div class="intestazione"><div class="titoli">
-            <h1 data-traduci="procedura.passo.modelli">Modelli</h1>
+            <h1 data-traduci="procedura.passo.modelli">Modelli di intelligenza artificiale</h1>
             <p class="spiegazione" data-traduci="procedura.modelli.spiegazione"></p>
           </div></div>
           <div class="modulo">
@@ -135,7 +135,7 @@
             <p class="spiegazione" data-traduci="procedura.admin.spiegazione"></p>
           </div></div>
           <form class="modulo" id="modulo-admin" novalidate autocomplete="off">
-            <label for="admin-email" data-traduci="procedura.admin.email">Email</label>
+            <label for="admin-email" data-traduci="procedura.admin.email">Email (serve per entrare)</label>
             <input class="campo normale largo" id="admin-email" type="email" maxlength="200" autocomplete="off">
             <label for="admin-nome" data-traduci="procedura.admin.nome">Nome mostrato</label>
             <input class="campo normale" id="admin-nome" maxlength="60" autocomplete="off">
@@ -144,7 +144,7 @@
             <p class="nota-piccola" data-traduci="procedura.admin.utente_nota"></p>
             <label for="admin-password" data-traduci="procedura.admin.password">Password</label>
             <input class="campo normale" id="admin-password" type="password" maxlength="128" autocomplete="new-password">
-            <label for="admin-ripeti" data-traduci="procedura.admin.ripeti">Ripeta la password</label>
+            <label for="admin-ripeti" data-traduci="procedura.admin.ripeti">Ripeti la password</label>
             <input class="campo normale" id="admin-ripeti" type="password" maxlength="128" autocomplete="new-password">
             <p class="nota-piccola" id="admin-password-nota" data-traduci="procedura.admin.password_nota"></p>
             <div class="esito-passo" hidden></div>
@@ -155,7 +155,7 @@
         <!-- 7. dominio -->
         <section class="scheda pannello" data-passo="dominio" hidden>
           <div class="intestazione"><div class="titoli">
-            <h1 data-traduci="procedura.passo.dominio">Dominio</h1>
+            <h1 data-traduci="procedura.passo.dominio">Dominio (facoltativo)</h1>
             <p class="spiegazione" id="dominio-spiegazione"></p>
           </div></div>
           <form class="modulo" id="modulo-dominio" novalidate>

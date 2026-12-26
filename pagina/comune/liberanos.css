@@ -51,7 +51,7 @@ button { font: inherit; }
 }
 .testata .marchio { display: flex; align-items: center; gap: 10px; color: var(--bianco); font-weight: 700; font-size: 17px; text-decoration: none; }
 .testata .marchio img { height: 36px; width: auto; }
-.testata .marchio img.tessera { width: 36px; height: 36px; padding: 2px; background: var(--bianco); border-radius: 8px; }
+.testata .marchio img.tessera { width: auto; height: 40px; }
 .testata .sottotitolo { color: var(--azzurro-chiaro); font-size: 14px; font-weight: 500; }
 .testata .spazio { flex: 1; }
 .testata .passo { color: var(--bianco); font-size: 13px; }

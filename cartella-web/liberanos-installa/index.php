@@ -548,7 +548,7 @@ $fase_iniziale = !empty($_SESSION['gettone']) ? (string) (stato_per_pagina()['fa
 </head>
 <body data-fase="<?= e($fase_iniziale) ?>">
   <header class="testata">
-    <span class="marchio"><img class="tessera" src="icona-liberanos.png" alt="" width="36" height="36"><span>Liberanos</span></span>
+    <span class="marchio"><img class="tessera" src="icona-liberanos.png" alt="" width="54" height="40"><span>Liberanos</span></span>
     <span class="sottotitolo"><?= e(t('cartella.titolo')) ?></span>
     <span class="spazio"></span>
     <nav class="lingue-cartella" aria-label="<?= e(t('comune.lingua')) ?>">

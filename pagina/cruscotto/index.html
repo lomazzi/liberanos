@@ -20,7 +20,7 @@
 </head>
 <body>
   <header class="testata">
-    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="36" height="36"><span data-traduci="comune.liberanos">Liberanos</span></span>
+    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="54" height="40"><span data-traduci="comune.liberanos">Liberanos</span></span>
     <span class="sottotitolo" data-traduci="cruscotto.titolo">Cruscotto</span>
     <span class="spazio"></span>
     <div id="lingua"></div>
@@ -28,7 +28,7 @@
   </header>
 
   <main class="contenuto largo">
-    <p class="avviso attesa" id="caricamento" data-traduci="procedura.carico">Carico…</p>
+    <p class="avviso attesa" id="caricamento" data-traduci="procedura.carico">Carico la procedura…</p>
     <p class="avviso errore" id="errore-generale" role="alert" hidden></p>
 
     <div class="impaginato" id="impaginato" hidden>
@@ -61,7 +61,7 @@
           </div>
           <div class="azioni-intestazione">
             <a class="pulsante collegamento-pulsante" id="apri-chat" href="/" target="_blank" rel="noopener" data-traduci="procedura.finito.apri_chat">Apri la chat</a>
-            <button type="button" class="pulsante secondario" id="aggiorna-stato" data-traduci="cruscotto.aggiorna_stato">Aggiorna</button>
+            <button type="button" class="pulsante secondario" id="aggiorna-stato" data-traduci="cruscotto.aggiorna_stato">Aggiorna i dati</button>
           </div></div>
           <div class="griglia-indicatori" id="indicatori"></div>
           <h3 class="sottotitolo-sezione" data-traduci="cruscotto.contenitori">Programmi della chat</h3>
@@ -79,9 +79,9 @@
           <form class="modulo" id="modulo-aspetto" novalidate>
             <label for="nome" data-traduci="procedura.aspetto.nome">Nome della chat</label>
             <input class="campo normale" id="nome" maxlength="40" autocomplete="off">
-            <label for="saluto" data-traduci="procedura.aspetto.saluto">Frase di benvenuto</label>
+            <label for="saluto" data-traduci="procedura.aspetto.saluto">Frase di benvenuto (facoltativa)</label>
             <input class="campo normale largo" id="saluto" maxlength="160" autocomplete="off">
-            <span class="etichetta" data-traduci="procedura.aspetto.logo">Logo</span>
+            <span class="etichetta" data-traduci="procedura.aspetto.logo">Logo (facoltativo)</span>
             <div class="riga-logo">
               <div class="anteprima-logo"><img id="immagine-logo" alt=""></div>
               <div class="comandi-logo">
@@ -107,7 +107,7 @@
 
         <section class="scheda pannello" data-sezione="modelli" hidden>
           <div class="intestazione"><div class="titoli">
-            <h1 data-traduci="procedura.passo.modelli">Modelli</h1>
+            <h1 data-traduci="procedura.passo.modelli">Modelli di intelligenza artificiale</h1>
             <p class="spiegazione" data-traduci="cruscotto.modelli.spiegazione"></p>
           </div></div>
           <div class="modulo">
@@ -117,8 +117,8 @@
                   <th data-traduci="procedura.modelli.predefinito">Predefinito</th>
                   <th data-traduci="procedura.modelli.etichetta">Nome mostrato</th>
                   <th data-traduci="procedura.modelli.modello">Modello</th>
-                  <th class="numero" data-traduci="cruscotto.modelli.prezzo_openrouter">Prezzo OpenRouter</th>
-                  <th class="numero" data-traduci="cruscotto.modelli.prezzo_manuale">Prezzo a mano</th>
+                  <th class="numero" data-traduci="cruscotto.modelli.prezzo_openrouter">OpenRouter $/Mtoken</th>
+                  <th class="numero" data-traduci="cruscotto.modelli.prezzo_manuale">A mano (ingr. / usc.)</th>
                   <th></th>
                 </tr></thead>
                 <tbody id="corpo-scelti"></tbody>
@@ -126,7 +126,7 @@
             </div>
             <p class="nota-piccola" data-traduci="cruscotto.modelli.nota_prezzi"></p>
             <details class="alternativa" id="aggiungi-modelli">
-              <summary data-traduci="cruscotto.modelli.aggiungi">Aggiungi modelli</summary>
+              <summary data-traduci="cruscotto.modelli.aggiungi">Aggiungi o togli modelli</summary>
               <div class="avanzate-corpo">
                 <div class="esito-catalogo" hidden></div>
                 <input class="campo normale largo" id="cerca-modello" type="search" autocomplete="off" data-traduci-attributo="placeholder:procedura.modelli.cerca">
@@ -145,10 +145,10 @@
             <p class="spiegazione" data-traduci="cruscotto.chiavi.spiegazione"></p>
           </div></div>
           <form class="modulo" id="modulo-chiavi" novalidate>
-            <label for="chiave-openrouter" data-traduci="procedura.chiavi.openrouter">Chiave OpenRouter</label>
+            <label for="chiave-openrouter" data-traduci="procedura.chiavi.openrouter">Chiave OpenRouter (obbligatoria)</label>
             <input class="campo normale largo" id="chiave-openrouter" type="password" autocomplete="off" spellcheck="false" maxlength="220">
             <p class="nota-piccola salvata" id="openrouter-vista"></p>
-            <label for="chiave-tavily" data-traduci="procedura.chiavi.tavily">Chiave Tavily</label>
+            <label for="chiave-tavily" data-traduci="procedura.chiavi.tavily">Chiave Tavily per la ricerca sul web (facoltativa)</label>
             <input class="campo normale largo" id="chiave-tavily" type="password" autocomplete="off" spellcheck="false" maxlength="220">
             <div class="riga-salvata">
               <span class="nota-piccola salvata" id="tavily-vista"></span>
@@ -185,7 +185,7 @@
           </div>
           <form class="modulo bordo-sopra" id="modulo-account" novalidate autocomplete="off">
             <h3 class="sottotitolo-passo" data-traduci="cruscotto.account.nuovo">Nuovo account</h3>
-            <label for="nuovo-email" data-traduci="procedura.admin.email">Email</label>
+            <label for="nuovo-email" data-traduci="procedura.admin.email">Email (serve per entrare)</label>
             <input class="campo normale largo" id="nuovo-email" type="email" maxlength="200" autocomplete="off">
             <label for="nuovo-nome" data-traduci="procedura.admin.nome">Nome mostrato</label>
             <input class="campo normale" id="nuovo-nome" maxlength="60" autocomplete="off">

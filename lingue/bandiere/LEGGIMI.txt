@@ -1,0 +1,1 @@
+Bandiere SVG per lingue aggiunte (it, en, fr, de sono disegnate in bandiere.js).

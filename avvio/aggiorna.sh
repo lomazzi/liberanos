@@ -128,7 +128,7 @@ assembla_web() {
         [ -d "$PACCO/pagina/$CARTELLA_PAGINA" ] && cp -R -- "$PACCO/pagina/$CARTELLA_PAGINA" "$DESTINAZIONE/"
     done
     cp -- "$PACCO"/lingue/*.json "$DESTINAZIONE/lingue/"
-    find "$PACCO/lingue/bandiere" -maxdepth 1 -type f -name '*.svg' -exec cp -- {} "$DESTINAZIONE/lingue/bandiere/" \;
+    [ -d "$PACCO/lingue/bandiere" ] && find "$PACCO/lingue/bandiere" -maxdepth 1 -type f -name '*.svg' -exec cp -- {} "$DESTINAZIONE/lingue/bandiere/" \;
     chmod -R a+rX "$DESTINAZIONE"
 }
 
