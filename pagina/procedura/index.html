@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!--
+  Liberanos - realizzata da Lomazzi Federico 12/2026
+  Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
+-->
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Liberanos</title>
+  <link rel="icon" href="/comune/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/comune/favicon-64.png">
+  <link rel="apple-touch-icon" href="/comune/icona-180.png">
+  <link rel="stylesheet" href="/comune/liberanos.css">
+  <script src="/comune/traduci.js" defer></script>
+  <script src="/comune/bandiere.js" defer></script>
+  <script src="/comune/selettore_lingua.js" defer></script>
+  <script src="/procedura/procedura.js" defer></script>
+</head>
+<body>
+  <header class="testata">
+    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="36" height="36"><span data-traduci="comune.liberanos">Liberanos</span></span>
+    <span class="sottotitolo" data-traduci="accesso.titolo">Procedura guidata</span>
+    <span class="spazio"></span>
+    <div id="lingua"></div>
+    <button type="button" class="pulsante secondario piccolo" id="esci" data-traduci="accesso.esci">Esci</button>
+  </header>
+
+  <main class="contenuto largo">
+    <p class="avviso attesa" id="caricamento" data-traduci="procedura.carico">Carico la procedura…</p>
+    <p class="avviso errore" id="errore-generale" role="alert" hidden></p>
+
+    <div class="impaginato" id="impaginato" hidden>
+      <nav class="scheda colonna-passi" aria-labelledby="titolo-passi">
+        <h2 class="titolo-colonna" id="titolo-passi" data-traduci="procedura.i_passi">I passi</h2>
+        <ol class="passi-procedura navigabili" id="passi"></ol>
+      </nav>
+
+      <div class="colonna-lavoro">
+        <!-- 3. nome e aspetto -->
+        <section class="scheda pannello" data-passo="aspetto" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="procedura.passo.aspetto">Nome e aspetto</h1>
+            <p class="spiegazione" data-traduci="procedura.aspetto.spiegazione"></p>
+          </div></div>
+          <form class="modulo" id="modulo-aspetto" novalidate>
+            <label for="nome-chat" data-traduci="procedura.aspetto.nome">Nome della chat</label>
+            <input class="campo normale" id="nome-chat" maxlength="40" autocomplete="off" required>
+            <p class="nota-piccola" data-traduci="procedura.aspetto.nome_nota"></p>
+            <label for="saluto-chat" data-traduci="procedura.aspetto.saluto">Frase di benvenuto</label>
+            <input class="campo normale largo" id="saluto-chat" maxlength="160" autocomplete="off">
+            <p class="nota-piccola" data-traduci="procedura.aspetto.saluto_nota"></p>
+            <span class="etichetta" data-traduci="procedura.aspetto.logo">Logo</span>
+            <div class="riga-logo">
+              <div class="anteprima-logo" id="anteprima-logo"><span id="iniziale-logo">L</span><img id="immagine-logo" alt="" hidden></div>
+              <div class="comandi-logo">
+                <label class="pulsante secondario collegamento-pulsante" for="file-logo" data-traduci="procedura.aspetto.scegli_logo">Scegli un'immagine</label>
+                <input type="file" id="file-logo" class="fuori-schermo" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+                <button type="button" class="pulsante secondario" id="togli-logo" data-traduci="procedura.aspetto.togli_logo" hidden>Togli il logo</button>
+                <p class="nota-piccola" data-traduci="procedura.aspetto.logo_nota"></p>
+              </div>
+            </div>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante" data-traduci="procedura.salva_prosegui">Salva e prosegui</button></div>
+          </form>
+        </section>
+
+        <!-- 4. chiavi -->
+        <section class="scheda pannello" data-passo="chiave" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="procedura.passo.chiave">Chiavi dei servizi</h1>
+            <p class="spiegazione" data-traduci="procedura.chiavi.spiegazione"></p>
+          </div></div>
+          <form class="modulo" id="modulo-chiavi" novalidate>
+            <label for="chiave-openrouter" data-traduci="procedura.chiavi.openrouter">Chiave OpenRouter (obbligatoria)</label>
+            <input class="campo normale largo" id="chiave-openrouter" type="password" autocomplete="off" spellcheck="false" maxlength="220">
+            <p class="nota-piccola"><span data-traduci="procedura.chiavi.openrouter_nota"></span> <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">openrouter.ai/settings/keys</a></p>
+            <p class="nota-piccola salvata" id="openrouter-salvata" hidden></p>
+            <label for="chiave-tavily" data-traduci="procedura.chiavi.tavily">Chiave Tavily per la ricerca sul web (facoltativa)</label>
+            <input class="campo normale largo" id="chiave-tavily" type="password" autocomplete="off" spellcheck="false" maxlength="220">
+            <p class="nota-piccola"><span data-traduci="procedura.chiavi.tavily_nota"></span> <a href="https://app.tavily.com" target="_blank" rel="noopener">app.tavily.com</a></p>
+            <div class="riga-salvata" id="tavily-salvata" hidden>
+              <span class="nota-piccola salvata" id="tavily-salvata-testo"></span>
+              <label class="casella piccola"><input type="checkbox" id="togli-tavily"> <span data-traduci="procedura.chiavi.togli_tavily">Togli la chiave Tavily</span></label>
+            </div>
+            <p class="nota-piccola" data-traduci="procedura.chiavi.riservatezza"></p>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante" data-traduci="procedura.verifica_prosegui">Verifica e prosegui</button></div>
+          </form>
+        </section>
+
+        <!-- 5. modelli -->
+        <section class="scheda pannello" data-passo="modelli" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="procedura.passo.modelli">Modelli</h1>
+            <p class="spiegazione" data-traduci="procedura.modelli.spiegazione"></p>
+          </div></div>
+          <div class="modulo">
+            <div class="esito-catalogo" hidden></div>
+            <div id="modelli-scelti-riquadro">
+              <h3 class="sottotitolo-passo" data-traduci="procedura.modelli.scelti">Modelli scelti</h3>
+              <p class="nota-piccola" id="nessun-modello" data-traduci="procedura.modelli.nessuno"></p>
+              <table class="tabella-modelli" id="tabella-scelti" hidden>
+                <thead><tr>
+                  <th data-traduci="procedura.modelli.predefinito">Predefinito</th>
+                  <th data-traduci="procedura.modelli.etichetta">Nome mostrato</th>
+                  <th data-traduci="procedura.modelli.modello">Modello</th>
+                  <th class="numero" data-traduci="procedura.modelli.prezzi">$ per milione di token (ingresso / uscita)</th>
+                  <th></th>
+                </tr></thead>
+                <tbody id="corpo-scelti"></tbody>
+              </table>
+            </div>
+            <h3 class="sottotitolo-passo" data-traduci="procedura.modelli.consigliati">Consigliati</h3>
+            <p class="nota-piccola" data-traduci="procedura.modelli.consigliati_nota"></p>
+            <ul class="elenco-modelli" id="elenco-curati"></ul>
+            <details class="alternativa" id="avanzate">
+              <summary data-traduci="procedura.modelli.avanzate">Tutti i modelli (avanzate)</summary>
+              <div class="avanzate-corpo">
+                <input class="campo normale largo" id="cerca-modello" type="search" autocomplete="off" data-traduci-attributo="placeholder:procedura.modelli.cerca">
+                <p class="nota-piccola" id="conteggio-ricerca"></p>
+                <ul class="elenco-modelli" id="elenco-tutti"></ul>
+              </div>
+            </details>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="button" class="pulsante" id="salva-modelli" data-traduci="procedura.salva_prosegui">Salva e prosegui</button></div>
+          </div>
+        </section>
+
+        <!-- 6. amministratore -->
+        <section class="scheda pannello" data-passo="amministratore" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="procedura.passo.amministratore">Amministratore</h1>
+            <p class="spiegazione" data-traduci="procedura.admin.spiegazione"></p>
+          </div></div>
+          <form class="modulo" id="modulo-admin" novalidate autocomplete="off">
+            <label for="admin-email" data-traduci="procedura.admin.email">Email</label>
+            <input class="campo normale largo" id="admin-email" type="email" maxlength="200" autocomplete="off">
+            <label for="admin-nome" data-traduci="procedura.admin.nome">Nome mostrato</label>
+            <input class="campo normale" id="admin-nome" maxlength="60" autocomplete="off">
+            <label for="admin-utente" data-traduci="procedura.admin.utente">Nome utente</label>
+            <input class="campo normale" id="admin-utente" maxlength="30" autocomplete="off" spellcheck="false">
+            <p class="nota-piccola" data-traduci="procedura.admin.utente_nota"></p>
+            <label for="admin-password" data-traduci="procedura.admin.password">Password</label>
+            <input class="campo normale" id="admin-password" type="password" maxlength="128" autocomplete="new-password">
+            <label for="admin-ripeti" data-traduci="procedura.admin.ripeti">Ripeta la password</label>
+            <input class="campo normale" id="admin-ripeti" type="password" maxlength="128" autocomplete="new-password">
+            <p class="nota-piccola" id="admin-password-nota" data-traduci="procedura.admin.password_nota"></p>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante" data-traduci="procedura.salva_prosegui">Salva e prosegui</button></div>
+          </form>
+        </section>
+
+        <!-- 7. dominio -->
+        <section class="scheda pannello" data-passo="dominio" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="procedura.passo.dominio">Dominio</h1>
+            <p class="spiegazione" id="dominio-spiegazione"></p>
+          </div></div>
+          <form class="modulo" id="modulo-dominio" novalidate>
+            <label for="dominio" data-traduci="procedura.dominio.campo">Dominio o sottodominio (facoltativo)</label>
+            <input class="campo normale largo" id="dominio" maxlength="253" autocomplete="off" spellcheck="false" placeholder="chat.esempio.it">
+            <p class="nota-piccola" id="dominio-nota"></p>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante" data-traduci="procedura.verifica_prosegui">Verifica e prosegui</button></div>
+          </form>
+        </section>
+
+        <!-- 8. installazione -->
+        <section class="scheda pannello" data-passo="installazione" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="procedura.passo.installazione">Installazione</h1>
+            <p class="spiegazione" id="installa-spiegazione"></p>
+          </div></div>
+          <div class="riepilogo" id="riepilogo"></div>
+          <div class="avanzamento" id="avanzamento-installazione" hidden>
+            <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span id="barra-installazione"></span></div>
+            <p class="passo-attuale" id="installa-attuale"></p>
+            <p class="nota-piccola" id="installa-tempo"></p>
+          </div>
+          <ol class="voci passi-installazione" id="passi-installazione" hidden></ol>
+          <div class="avvisi-installazione" id="avvisi-installazione" hidden></div>
+          <div class="avviso errore riquadro-interno" id="errore-installazione" role="alert" hidden></div>
+          <div class="finito" id="finito" hidden>
+            <p class="titolo-finito" data-traduci="procedura.finito.titolo">La chat è pronta</p>
+            <p id="finito-testo"></p>
+            <div class="azioni-finito">
+              <a class="pulsante collegamento-pulsante" id="apri-chat" href="/" target="_blank" rel="noopener" data-traduci="procedura.finito.apri_chat">Apri la chat</a>
+              <a class="pulsante secondario collegamento-pulsante" id="apri-cruscotto" href="/cruscotto/" data-traduci="procedura.finito.apri_cruscotto">Cruscotto</a>
+            </div>
+            <p class="nota-piccola" data-traduci="procedura.finito.segnalibro"></p>
+          </div>
+          <div class="esito-passo" hidden></div>
+          <div class="azioni-passo"><button type="button" class="pulsante" id="installa" data-traduci="procedura.installa.pulsante">Installa la chat</button></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="piede" id="piede">Liberanos © Lomazzi Federico</footer>
+</body>
+</html>

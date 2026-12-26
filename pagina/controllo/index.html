@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<!--
+  Liberanos - realizzata da Lomazzi Federico 12/2026
+  Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
+-->
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Liberanos</title>
+  <link rel="icon" href="/comune/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/comune/favicon-64.png">
+  <link rel="apple-touch-icon" href="/comune/icona-180.png">
+  <link rel="stylesheet" href="/comune/liberanos.css">
+  <script src="/comune/traduci.js" defer></script>
+  <script src="/comune/bandiere.js" defer></script>
+  <script src="/comune/selettore_lingua.js" defer></script>
+  <script src="/controllo/rapporto.js" defer></script>
+</head>
+<body>
+  <header class="testata">
+    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="36" height="36"><span data-traduci="comune.liberanos">Liberanos</span></span>
+    <span class="sottotitolo" data-traduci="rapporto.titolo">Controllo del server</span>
+    <span class="spazio"></span>
+    <div id="lingua"></div>
+  </header>
+
+  <main class="contenuto">
+    <p class="avviso scollegato" id="scollegato" role="alert" hidden></p>
+    <section class="scheda" aria-labelledby="titolo">
+      <div class="intestazione">
+        <div class="titoli">
+          <h1 id="titolo" data-traduci="rapporto.titolo">Controllo del server</h1>
+          <p class="spiegazione" data-traduci="rapporto.introduzione"></p>
+        </div>
+        <div class="conteggi" id="conteggi" aria-live="polite"></div>
+      </div>
+      <div class="avanzamento" id="avanzamento" hidden>
+        <div class="barra" id="barra" role="progressbar" aria-valuemin="0" aria-valuemax="13" aria-valuenow="0"><span id="riempimento"></span></div>
+        <p class="passo-attuale" id="passo-attuale" aria-live="polite"></p>
+        <p class="nota-lenta" id="lento" hidden></p>
+      </div>
+      <ul class="voci" id="voci" hidden></ul>
+    </section>
+
+    <p class="avviso attesa" id="esito" role="status" aria-live="polite"></p>
+
+    <div class="azioni">
+      <span></span>
+      <button type="button" class="pulsante secondario" id="copia" data-traduci="comune.copia_rapporto" disabled>Copia rapporto</button>
+    </div>
+    <p class="avviso attesa conferma" id="conferma" hidden></p>
+    <div class="avviso procedura" id="procedura" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <footer class="piede" id="piede">Liberanos © Lomazzi Federico</footer>
+</body>
+</html>

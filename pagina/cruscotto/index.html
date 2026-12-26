@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<!--
+  Liberanos - realizzata da Lomazzi Federico 12/2026
+  Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
+-->
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Liberanos</title>
+  <link rel="icon" href="/comune/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/comune/favicon-64.png">
+  <link rel="apple-touch-icon" href="/comune/icona-180.png">
+  <link rel="stylesheet" href="/comune/liberanos.css">
+  <script src="/comune/traduci.js" defer></script>
+  <script src="/comune/bandiere.js" defer></script>
+  <script src="/comune/selettore_lingua.js" defer></script>
+  <script src="/cruscotto/cruscotto.js" defer></script>
+</head>
+<body>
+  <header class="testata">
+    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="36" height="36"><span data-traduci="comune.liberanos">Liberanos</span></span>
+    <span class="sottotitolo" data-traduci="cruscotto.titolo">Cruscotto</span>
+    <span class="spazio"></span>
+    <div id="lingua"></div>
+    <button type="button" class="pulsante secondario piccolo" id="esci" data-traduci="accesso.esci">Esci</button>
+  </header>
+
+  <main class="contenuto largo">
+    <p class="avviso attesa" id="caricamento" data-traduci="procedura.carico">Carico…</p>
+    <p class="avviso errore" id="errore-generale" role="alert" hidden></p>
+
+    <div class="impaginato" id="impaginato" hidden>
+      <nav class="scheda colonna-passi" aria-labelledby="titolo-sezioni">
+        <h2 class="titolo-colonna" id="titolo-sezioni" data-traduci="cruscotto.sezioni">Sezioni</h2>
+        <ul class="sezioni" id="sezioni"></ul>
+      </nav>
+
+      <div class="colonna-lavoro">
+        <!-- lavoro in corso: compare quando una richiesta è in coda o in esecuzione -->
+        <section class="scheda" id="lavoro" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 id="lavoro-titolo"></h1>
+            <p class="spiegazione" id="lavoro-spiegazione"></p>
+          </div></div>
+          <div class="avanzamento" id="lavoro-avanzamento">
+            <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span id="lavoro-barra"></span></div>
+            <p class="passo-attuale" id="lavoro-attuale"></p>
+          </div>
+          <ol class="voci passi-installazione" id="lavoro-passi"></ol>
+          <div class="avvisi-installazione" id="lavoro-avvisi" hidden></div>
+          <div class="avviso errore riquadro-interno" id="lavoro-errore" role="alert" hidden></div>
+          <div class="azioni-passo margine"><button type="button" class="pulsante secondario" id="lavoro-chiudi" data-traduci="cruscotto.chiudi" hidden>Chiudi</button></div>
+        </section>
+
+        <section class="scheda pannello" data-sezione="panoramica" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 id="nome-chat"></h1>
+            <p class="spiegazione" id="indirizzo-chat"></p>
+          </div>
+          <div class="azioni-intestazione">
+            <a class="pulsante collegamento-pulsante" id="apri-chat" href="/" target="_blank" rel="noopener" data-traduci="procedura.finito.apri_chat">Apri la chat</a>
+            <button type="button" class="pulsante secondario" id="aggiorna-stato" data-traduci="cruscotto.aggiorna_stato">Aggiorna</button>
+          </div></div>
+          <div class="griglia-indicatori" id="indicatori"></div>
+          <h3 class="sottotitolo-sezione" data-traduci="cruscotto.contenitori">Programmi della chat</h3>
+          <ul class="voci" id="contenitori"></ul>
+          <h3 class="sottotitolo-sezione" data-traduci="cruscotto.ultime_azioni">Ultime operazioni</h3>
+          <ul class="voci" id="ultime-azioni"></ul>
+          <p class="nota-piccola margine" id="aggiornato-il"></p>
+        </section>
+
+        <section class="scheda pannello" data-sezione="aspetto" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="cruscotto.sezione.aspetto">Nome, aspetto e stile</h1>
+            <p class="spiegazione" data-traduci="cruscotto.aspetto.spiegazione"></p>
+          </div></div>
+          <form class="modulo" id="modulo-aspetto" novalidate>
+            <label for="nome" data-traduci="procedura.aspetto.nome">Nome della chat</label>
+            <input class="campo normale" id="nome" maxlength="40" autocomplete="off">
+            <label for="saluto" data-traduci="procedura.aspetto.saluto">Frase di benvenuto</label>
+            <input class="campo normale largo" id="saluto" maxlength="160" autocomplete="off">
+            <span class="etichetta" data-traduci="procedura.aspetto.logo">Logo</span>
+            <div class="riga-logo">
+              <div class="anteprima-logo"><img id="immagine-logo" alt=""></div>
+              <div class="comandi-logo">
+                <label class="pulsante secondario collegamento-pulsante" for="file-logo" data-traduci="procedura.aspetto.scegli_logo">Scegli un'immagine</label>
+                <input type="file" id="file-logo" class="fuori-schermo" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+                <button type="button" class="pulsante secondario" id="togli-logo" data-traduci="procedura.aspetto.togli_logo">Togli il logo</button>
+                <p class="nota-piccola" data-traduci="procedura.aspetto.logo_nota"></p>
+              </div>
+            </div>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante" data-traduci="cruscotto.applica">Applica</button></div>
+          </form>
+          <form class="modulo bordo-sopra" id="modulo-stile" novalidate>
+            <h3 class="sottotitolo-passo" data-traduci="cruscotto.stile.titolo">Stile delle risposte</h3>
+            <p class="nota-piccola" data-traduci="cruscotto.stile.spiegazione"></p>
+            <div class="riga-pulsanti" id="stili-pronti"></div>
+            <textarea class="area-testo" id="stile" maxlength="1500" rows="6"></textarea>
+            <p class="nota-piccola" id="stile-conteggio"></p>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante" data-traduci="cruscotto.applica">Applica</button></div>
+          </form>
+        </section>
+
+        <section class="scheda pannello" data-sezione="modelli" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="procedura.passo.modelli">Modelli</h1>
+            <p class="spiegazione" data-traduci="cruscotto.modelli.spiegazione"></p>
+          </div></div>
+          <div class="modulo">
+            <div id="scelti-riquadro" class="scorrevole">
+              <table class="tabella-modelli">
+                <thead><tr>
+                  <th data-traduci="procedura.modelli.predefinito">Predefinito</th>
+                  <th data-traduci="procedura.modelli.etichetta">Nome mostrato</th>
+                  <th data-traduci="procedura.modelli.modello">Modello</th>
+                  <th class="numero" data-traduci="cruscotto.modelli.prezzo_openrouter">Prezzo OpenRouter</th>
+                  <th class="numero" data-traduci="cruscotto.modelli.prezzo_manuale">Prezzo a mano</th>
+                  <th></th>
+                </tr></thead>
+                <tbody id="corpo-scelti"></tbody>
+              </table>
+            </div>
+            <p class="nota-piccola" data-traduci="cruscotto.modelli.nota_prezzi"></p>
+            <details class="alternativa" id="aggiungi-modelli">
+              <summary data-traduci="cruscotto.modelli.aggiungi">Aggiungi modelli</summary>
+              <div class="avanzate-corpo">
+                <div class="esito-catalogo" hidden></div>
+                <input class="campo normale largo" id="cerca-modello" type="search" autocomplete="off" data-traduci-attributo="placeholder:procedura.modelli.cerca">
+                <p class="nota-piccola" id="conteggio-ricerca"></p>
+                <ul class="elenco-modelli" id="elenco-catalogo"></ul>
+              </div>
+            </details>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="button" class="pulsante" id="applica-modelli" data-traduci="cruscotto.applica">Applica</button></div>
+          </div>
+        </section>
+
+        <section class="scheda pannello" data-sezione="chiavi" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="procedura.passo.chiave">Chiavi dei servizi</h1>
+            <p class="spiegazione" data-traduci="cruscotto.chiavi.spiegazione"></p>
+          </div></div>
+          <form class="modulo" id="modulo-chiavi" novalidate>
+            <label for="chiave-openrouter" data-traduci="procedura.chiavi.openrouter">Chiave OpenRouter</label>
+            <input class="campo normale largo" id="chiave-openrouter" type="password" autocomplete="off" spellcheck="false" maxlength="220">
+            <p class="nota-piccola salvata" id="openrouter-vista"></p>
+            <label for="chiave-tavily" data-traduci="procedura.chiavi.tavily">Chiave Tavily</label>
+            <input class="campo normale largo" id="chiave-tavily" type="password" autocomplete="off" spellcheck="false" maxlength="220">
+            <div class="riga-salvata">
+              <span class="nota-piccola salvata" id="tavily-vista"></span>
+              <label class="casella piccola" id="togli-tavily-riga"><input type="checkbox" id="togli-tavily"> <span data-traduci="procedura.chiavi.togli_tavily">Togli la chiave Tavily</span></label>
+            </div>
+            <p class="nota-piccola" data-traduci="procedura.chiavi.riservatezza"></p>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante" data-traduci="cruscotto.verifica_applica">Verifica e applica</button></div>
+          </form>
+        </section>
+
+        <section class="scheda pannello" data-sezione="potenziamenti" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="cruscotto.sezione.potenziamenti">Potenziamenti</h1>
+            <p class="spiegazione" data-traduci="cruscotto.potenziamenti.spiegazione"></p>
+          </div></div>
+          <div class="modulo">
+            <div class="schede-potenziamenti" id="schede-potenziamenti"></div>
+            <h3 class="sottotitolo-passo" data-traduci="cruscotto.potenziamenti.matrice">Chi usa cosa</h3>
+            <p class="nota-piccola" data-traduci="cruscotto.potenziamenti.matrice_nota"></p>
+            <div class="scorrevole"><table class="tabella-modelli intera matrice" id="matrice"></table></div>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="button" class="pulsante" id="applica-potenziamenti" data-traduci="cruscotto.verifica_applica">Verifica e applica</button></div>
+          </div>
+        </section>
+
+        <section class="scheda pannello" data-sezione="account" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="cruscotto.sezione.account">Account</h1>
+            <p class="spiegazione" data-traduci="cruscotto.account.spiegazione"></p>
+          </div></div>
+          <div class="modulo">
+            <div class="scorrevole"><table class="tabella-modelli intera" id="tabella-account"></table></div>
+          </div>
+          <form class="modulo bordo-sopra" id="modulo-account" novalidate autocomplete="off">
+            <h3 class="sottotitolo-passo" data-traduci="cruscotto.account.nuovo">Nuovo account</h3>
+            <label for="nuovo-email" data-traduci="procedura.admin.email">Email</label>
+            <input class="campo normale largo" id="nuovo-email" type="email" maxlength="200" autocomplete="off">
+            <label for="nuovo-nome" data-traduci="procedura.admin.nome">Nome mostrato</label>
+            <input class="campo normale" id="nuovo-nome" maxlength="60" autocomplete="off">
+            <label for="nuovo-utente" data-traduci="procedura.admin.utente">Nome utente</label>
+            <input class="campo normale" id="nuovo-utente" maxlength="30" autocomplete="off" spellcheck="false">
+            <label for="nuovo-password" data-traduci="procedura.admin.password">Password</label>
+            <div class="riga-pulsanti">
+              <input class="campo normale" id="nuovo-password" type="text" maxlength="128" autocomplete="off" spellcheck="false">
+              <button type="button" class="pulsante secondario" id="genera-password" data-traduci="cruscotto.account.genera">Genera</button>
+            </div>
+            <p class="nota-piccola" data-traduci="cruscotto.account.password_nota"></p>
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante" data-traduci="cruscotto.account.crea">Crea l'account</button></div>
+          </form>
+        </section>
+
+        <section class="scheda pannello" data-sezione="copie" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="cruscotto.sezione.copie">Copie di sicurezza</h1>
+            <p class="spiegazione" data-traduci="cruscotto.copie.spiegazione"></p>
+          </div>
+          <div class="azioni-intestazione"><button type="button" class="pulsante" id="nuova-copia" data-traduci="cruscotto.copie.adesso">Fai una copia adesso</button></div></div>
+          <div class="modulo">
+            <div class="scorrevole"><table class="tabella-modelli intera" id="tabella-copie"></table></div>
+            <p class="nota-piccola" id="nessuna-copia" data-traduci="cruscotto.copie.nessuna" hidden></p>
+            <h3 class="sottotitolo-passo" data-traduci="cruscotto.copie.ripristino">Ripristino</h3>
+            <p class="nota-piccola" data-traduci="cruscotto.copie.ripristino_nota"></p>
+            <code class="comando-breve" id="comando-ripristino"></code>
+          </div>
+        </section>
+
+        <section class="scheda pannello" data-sezione="aggiornamenti" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="cruscotto.sezione.aggiornamenti">Aggiornamenti</h1>
+            <p class="spiegazione" id="aggiornamenti-spiegazione"></p>
+          </div></div>
+          <div class="modulo">
+            <dl class="elenco-riepilogo" id="aggiornamenti-dati"></dl>
+            <div class="riga-pulsanti">
+              <button type="button" class="pulsante secondario" id="controlla-aggiornamenti" data-traduci="cruscotto.aggiornamenti.controlla">Controlla adesso</button>
+              <button type="button" class="pulsante" id="applica-aggiornamento" data-traduci="cruscotto.aggiornamenti.applica" hidden>Aggiorna</button>
+            </div>
+            <p class="nota-piccola" data-traduci="cruscotto.aggiornamenti.nota"></p>
+          </div>
+        </section>
+
+        <section class="scheda pannello" data-sezione="diagnosi" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="cruscotto.sezione.diagnosi">Rapporto diagnostico</h1>
+            <p class="spiegazione" data-traduci="cruscotto.diagnosi.spiegazione"></p>
+          </div></div>
+          <div class="modulo">
+            <div class="riga-pulsanti">
+              <button type="button" class="pulsante" id="nuova-diagnosi" data-traduci="cruscotto.diagnosi.prepara">Prepara il rapporto</button>
+              <a class="pulsante secondario collegamento-pulsante" id="scarica-diagnosi" href="/api/cruscotto/diagnosi" data-traduci="cruscotto.diagnosi.scarica" hidden>Scarica</a>
+            </div>
+          </div>
+        </section>
+
+        <section class="scheda pannello" data-sezione="disinstalla" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="cruscotto.sezione.disinstalla">Disinstalla</h1>
+            <p class="spiegazione" data-traduci="cruscotto.disinstalla.spiegazione"></p>
+          </div></div>
+          <form class="modulo" id="modulo-disinstalla" novalidate>
+            <p class="avviso errore" data-traduci="cruscotto.disinstalla.avviso"></p>
+            <label for="parola-disinstalla" id="etichetta-parola"></label>
+            <input class="campo" id="parola-disinstalla" maxlength="20" autocomplete="off" spellcheck="false">
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="submit" class="pulsante pericolo" data-traduci="cruscotto.disinstalla.pulsante">Disinstalla tutto</button></div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="piede" id="piede">Liberanos © Lomazzi Federico</footer>
+</body>
+</html>

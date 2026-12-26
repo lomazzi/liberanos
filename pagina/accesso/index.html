@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!--
+  Liberanos - realizzata da Lomazzi Federico 12/2026
+  Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
+-->
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Liberanos</title>
+  <link rel="icon" href="/comune/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/comune/favicon-64.png">
+  <link rel="apple-touch-icon" href="/comune/icona-180.png">
+  <link rel="stylesheet" href="/comune/liberanos.css">
+  <script src="/comune/traduci.js" defer></script>
+  <script src="/comune/bandiere.js" defer></script>
+  <script src="/comune/selettore_lingua.js" defer></script>
+  <script src="/accesso/accesso.js" defer></script>
+</head>
+<body>
+  <header class="testata">
+    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="36" height="36"><span data-traduci="comune.liberanos">Liberanos</span></span>
+    <span class="sottotitolo" data-traduci="accesso.titolo">Procedura guidata</span>
+    <span class="spazio"></span>
+    <div id="lingua"></div>
+  </header>
+
+  <main class="contenuto">
+    <section class="scheda" id="scheda-accesso" aria-labelledby="titolo-accesso" hidden>
+      <div class="intestazione">
+        <div class="titoli">
+          <h1 id="titolo-accesso" data-traduci="accesso.entra">Inserisca il codice di accesso</h1>
+          <p class="spiegazione" data-traduci="accesso.spiegazione"></p>
+        </div>
+      </div>
+      <form class="modulo" id="modulo-accesso" novalidate>
+        <label for="codice" data-traduci="accesso.codice">Codice di accesso</label>
+        <input class="campo" id="codice" name="codice" type="text" inputmode="text" autocomplete="one-time-code"
+               autocapitalize="characters" spellcheck="false" maxlength="40" required>
+        <p class="messaggio-errore" id="errore-accesso" role="alert" hidden></p>
+        <div><button type="submit" class="pulsante" id="entra" data-traduci="accesso.pulsante">Entra</button></div>
+      </form>
+    </section>
+
+    <section class="scheda" id="scheda-procedura" aria-labelledby="titolo-procedura" hidden>
+      <div class="intestazione">
+        <div class="titoli">
+          <h1 id="titolo-procedura" data-traduci="accesso.benvenuto">Accesso riuscito</h1>
+          <p class="spiegazione" data-traduci="accesso.prossima_versione"></p>
+        </div>
+      </div>
+      <ol class="passi-procedura" id="passi"></ol>
+    </section>
+
+    <div class="azioni">
+      <a class="pulsante secondario collegamento-pulsante" href="/controllo/" data-traduci="accesso.vedi_rapporto">Rapporto del controllo</a>
+      <button type="button" class="pulsante secondario" id="esci" data-traduci="accesso.esci" hidden>Esci</button>
+    </div>
+  </main>
+
+  <footer class="piede" id="piede">Liberanos © Lomazzi Federico</footer>
+</body>
+</html>

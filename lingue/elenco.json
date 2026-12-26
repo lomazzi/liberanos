@@ -1,0 +1,6 @@
+[
+  { "codice": "it", "nome": "Italiano", "bandiera": "it" },
+  { "codice": "en", "nome": "English", "bandiera": "gb" },
+  { "codice": "fr", "nome": "Français", "bandiera": "fr" },
+  { "codice": "de", "nome": "Deutsch", "bandiera": "de" }
+]

@@ -1,0 +1,380 @@
+# Liberanos - realizzata da Lomazzi Federico 12/2026
+# Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
+#
+# La chat: LibreChat e MongoDB; con il profilo "codice" anche l'esecuzione del codice in NsJail.
+# Le porte restano su 127.0.0.1: verso Internet risponde solo nginx.
+
+name: liberanos
+
+x-registro-codice: &registro-codice
+  restart: unless-stopped
+  profiles: ["codice"]
+  networks: [codice]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-salute-bun: &salute-bun
+  interval: 30s
+  timeout: 5s
+  retries: 5
+  start_period: 30s
+
+services:
+  api:
+    container_name: liberanos-api
+    image: registry.librechat.ai/librechat-ai/librechat:v0.8.9
+    restart: unless-stopped
+    user: "1000:1000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks: [default, codice]
+    ports:
+      - "127.0.0.1:${LIBERANOS_PORTA_CHAT:-3080}:3080"
+    env_file:
+      - .env
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3080
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://${LIBERANOS_MONGO_UTENTE}:${LIBERANOS_MONGO_PAROLA}@mongodb:27017/LibreChat?authSource=admin
+      - LIBRECHAT_TEMP_CREDENTIALS_PATH=/app/data/.env.temp
+      - NODE_OPTIONS=--max-old-space-size=1024
+    volumes:
+      - type: bind
+        source: ./librechat.yaml
+        target: /app/librechat.yaml
+        read_only: true
+      - ./dati/immagini:/app/client/public/images
+      - ./dati/upload:/app/uploads
+      - ./dati/log:/app/logs
+      - ./dati/skill:/app/skill
+      - liberanos-dati-app:/app/data
+    mem_limit: 1600m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3080/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mongodb:
+    container_name: liberanos-mongo
+    image: docker.io/library/mongo:8.0.20
+    restart: unless-stopped
+    command: ["mongod", "--auth", "--wiredTigerCacheSizeGB", "0.25", "--quiet"]
+    networks: [default]
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${LIBERANOS_MONGO_UTENTE}
+      - MONGO_INITDB_ROOT_PASSWORD=${LIBERANOS_MONGO_PAROLA}
+    volumes:
+      - ./dati/mongo:/data/db
+    mem_limit: 768m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  codice-api:
+    <<: *registro-codice
+    container_name: liberanos-codice-api
+    image: ghcr.io/librechat-ai/code-interpreter-api:${CODICE_ETICHETTA:-sha-071f065efa986ff4752dea349bd7d9b45d412ca3}
+    env_file:
+      - ./codice/segreti/comune.env
+      - ./codice/segreti/api.env
+    environment:
+      - LOCAL_MODE=false
+      - CODEAPI_HARDENED_SANDBOX_MODE=true
+      - CODEAPI_AUTH_PROVIDER=librechat-jwt
+      - CODEAPI_JWT_ALLOWED_ALGS=EdDSA
+      - CODEAPI_JWT_ISSUER=librechat
+      - CODEAPI_JWT_AUDIENCE=codeapi
+      - CODEAPI_BRIDGE_AUTH_MODE=static
+      - CODEAPI_BRIDGE_DYNAMIC_WORKERS=false
+      - CODEAPI_HTTP_JSON_LIMIT=50mb
+      - SERVICE_PORT=3112
+      - SANDBOX_ENDPOINT=http://codice-sandbox:2000/api/v2
+      - EGRESS_GATEWAY_URL=http://codice-egress:3190
+      - FILE_SERVER_URL=http://codice-file:3000
+      - TOOL_CALL_SERVER_URL=http://codice-chiamate:3033
+      - REDIS_HOST=codice-redis
+      - REDIS_PORT=6379
+    depends_on:
+      - codice-redis
+      - codice-chiamate
+    mem_limit: 320m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      <<: *salute-bun
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3112/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  codice-worker:
+    <<: *registro-codice
+    container_name: liberanos-codice-worker
+    image: ghcr.io/librechat-ai/code-interpreter-worker:${CODICE_ETICHETTA:-sha-071f065efa986ff4752dea349bd7d9b45d412ca3}
+    env_file:
+      - ./codice/segreti/comune.env
+      - ./codice/segreti/worker.env
+    environment:
+      - LOCAL_MODE=false
+      - CODEAPI_HARDENED_SANDBOX_MODE=true
+      - CODEAPI_AUTH_PROVIDER=librechat-jwt
+      - CODEAPI_BRIDGE_AUTH_MODE=static
+      - CODEAPI_BRIDGE_DYNAMIC_WORKERS=false
+      - SANDBOX_ENDPOINT=http://codice-sandbox:2000/api/v2
+      - EGRESS_GATEWAY_URL=http://codice-egress:3190
+      - REDIS_HOST=codice-redis
+      - REDIS_PORT=6379
+      - PYTHON_CONCURRENCY=1
+      - OTHER_CONCURRENCY=2
+      - WORKER_HEALTH_PORT=3113
+    depends_on:
+      codice-redis:
+        condition: service_started
+      codice-sandbox:
+        condition: service_healthy
+    mem_limit: 320m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      <<: *salute-bun
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3113/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  codice-egress:
+    <<: *registro-codice
+    container_name: liberanos-codice-egress
+    image: ghcr.io/librechat-ai/code-interpreter-egress-gateway:${CODICE_ETICHETTA:-sha-071f065efa986ff4752dea349bd7d9b45d412ca3}
+    env_file:
+      - ./codice/segreti/comune.env
+      - ./codice/segreti/egress.env
+    environment:
+      - SERVICE_NAME=egress-gateway
+      - CODEAPI_HARDENED_SANDBOX_MODE=true
+      - CODEAPI_EGRESS_LEDGER_REQUIRED=true
+      - EGRESS_GATEWAY_PORT=3190
+      - EGRESS_GATEWAY_FILE_SERVER_URL=http://codice-file:3000
+      - EGRESS_GATEWAY_TOOL_CALL_SERVER_URL=http://codice-chiamate:3033
+      - EGRESS_GATEWAY_MAX_TOOL_CALL_BYTES=1048576
+      - REDIS_HOST=codice-redis
+      - REDIS_PORT=6379
+    depends_on:
+      - codice-file
+      - codice-chiamate
+      - codice-redis
+    mem_limit: 192m
+    security_opt:
+      - no-new-privileges:true
+
+  codice-chiamate:
+    <<: *registro-codice
+    container_name: liberanos-codice-chiamate
+    image: ghcr.io/librechat-ai/code-interpreter-tool-call-server:${CODICE_ETICHETTA:-sha-071f065efa986ff4752dea349bd7d9b45d412ca3}
+    env_file:
+      - ./codice/segreti/comune.env
+    environment:
+      - TOOL_CALL_SERVER_PORT=3033
+      - TOOL_CALL_REQUEST_TIMEOUT=300000
+      - TOOL_CALL_SESSION_EXPIRY=600
+      - REDIS_HOST=codice-redis
+      - REDIS_PORT=6379
+    depends_on:
+      - codice-redis
+    mem_limit: 192m
+    security_opt:
+      - no-new-privileges:true
+
+  codice-file:
+    <<: *registro-codice
+    container_name: liberanos-codice-file
+    image: ghcr.io/librechat-ai/code-interpreter-file-server:${CODICE_ETICHETTA:-sha-071f065efa986ff4752dea349bd7d9b45d412ca3}
+    env_file:
+      - ./codice/segreti/comune.env
+      - ./codice/segreti/file.env
+    environment:
+      - MINIO_BUCKET=liberanos-codice
+      - MINIO_ENDPOINT=codice-s3
+      - MINIO_PORT=9000
+      - MINIO_USE_SSL=false
+      - FILE_SERVER_PORT=3000
+      - REDIS_HOST=codice-redis
+      - REDIS_PORT=6379
+    depends_on:
+      - codice-s3
+      - codice-redis
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+
+  codice-sandbox:
+    <<: *registro-codice
+    container_name: liberanos-codice-sandbox
+    image: ghcr.io/librechat-ai/code-interpreter-sandbox-runner-direct:${CODICE_ETICHETTA:-sha-071f065efa986ff4752dea349bd7d9b45d412ca3}
+    restart: always
+    privileged: false
+    cap_add:
+      - SYS_ADMIN
+      - SYS_CHROOT
+      - SYS_PTRACE
+      - SETUID
+      - SETGID
+      - NET_ADMIN
+      - DAC_OVERRIDE
+      - DAC_READ_SEARCH
+      - CHOWN
+      - FOWNER
+      - FSETID
+      - KILL
+      - SETFCAP
+      - MKNOD
+    security_opt:
+      - seccomp=./codice/nsjail.json
+      - apparmor=unconfined
+    volumes:
+      - ./codice/pkgs:/host-packages:ro
+    env_file:
+      - ./codice/segreti/sandbox.env
+    environment:
+      - KVM_ENABLED=false
+      - SANDBOX_USE_CGROUPV2=false
+      - CODEAPI_HARDENED_SANDBOX_MODE=true
+      - EGRESS_GATEWAY_URL=http://codice-egress:3190
+      - SANDBOX_EXECUTE_BODY_LIMIT=50mb
+      - SANDBOX_PACKAGES_DIRECTORY=/pkgs
+      - SANDBOX_LOG_LEVEL=INFO
+      - SANDBOX_OUTPUT_MAX_SIZE=65536
+      - SANDBOX_MAX_CONCURRENT_JOBS=2
+      - SANDBOX_PER_JOB_UIDS=true
+      - SANDBOX_JOB_UID_BASE=200000
+      - SANDBOX_JOB_GID_BASE=200000
+      - SANDBOX_WORKSPACE_REAPER_MAX_AGE_SECONDS=3600
+      - SANDBOX_RUN_TIMEOUT=300000
+      - SANDBOX_RUN_CPU_TIME=300000
+      - SANDBOX_COMPILE_TIMEOUT=30000
+      - SANDBOX_ALLOWED_LOCAL_NETWORK_PORT=3190
+      - SANDBOX_FORWARD_TARGET=codice-egress:3190
+      - SANDBOX_REQUIRE_EGRESS_MANIFEST=true
+      - SANDBOX_RUNNER_CLOCK_SKEW_LIVENESS_LIMIT_SECONDS=10
+      - SANDBOX_RUNNER_HEALTHCHECK_TIMEOUT_SECONDS=2
+    depends_on:
+      codice-egress:
+        condition: service_healthy
+    mem_limit: 1280m
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e \"fetch('http://127.0.0.1:2000/api/v2/runtimes').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\" || node -e \"fetch('http://127.0.0.1:2000/api/v2/runtimes').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  codice-redis:
+    <<: *registro-codice
+    container_name: liberanos-codice-redis
+    image: docker.io/library/redis:7.4-alpine
+    env_file:
+      - ./codice/segreti/comune.env
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --save ''"]
+    volumes:
+      - liberanos-codice-redis:/data
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+
+  codice-s3:
+    <<: *registro-codice
+    container_name: liberanos-codice-s3
+    image: cgr.dev/chainguard/minio:latest
+    user: "65532:65532"
+    command: ["server", "/data"]
+    env_file:
+      - ./codice/segreti/s3.env
+    volumes:
+      - ./codice/s3:/data
+    mem_limit: 384m
+    security_opt:
+      - no-new-privileges:true
+
+  vectordb:
+    container_name: liberanos-vectordb
+    image: docker.io/pgvector/pgvector:0.8.0-pg15-trixie
+    restart: unless-stopped
+    profiles: ["documenti"]
+    networks: [documenti]
+    environment:
+      - POSTGRES_DB=liberanos
+      - POSTGRES_USER=${LIBERANOS_PG_UTENTE:-liberanos}
+      - POSTGRES_PASSWORD=${LIBERANOS_PG_PAROLA:-}
+    volumes:
+      - ./dati/vettori:/var/lib/postgresql/data
+    mem_limit: 384m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d liberanos"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  rag_api:
+    container_name: liberanos-rag
+    image: registry.librechat.ai/danny-avila/librechat-rag-api-dev-lite:latest
+    restart: unless-stopped
+    profiles: ["documenti"]
+    networks: [default, documenti]
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=vectordb
+      - DB_PORT=5432
+      - RAG_PORT=8000
+      - POSTGRES_DB=liberanos
+      - POSTGRES_USER=${LIBERANOS_PG_UTENTE:-liberanos}
+      - POSTGRES_PASSWORD=${LIBERANOS_PG_PAROLA:-}
+    depends_on:
+      vectordb:
+        condition: service_healthy
+    mem_limit: 768m
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+  codice:
+    internal: true
+  documenti:
+    internal: true
+
+volumes:
+  liberanos-dati-app:
+  liberanos-codice-redis:

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!--
+  Liberanos - realizzata da Lomazzi Federico 12/2026
+  Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
+-->
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Liberanos</title>
+  <link rel="icon" href="/comune/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/comune/favicon-64.png">
+  <link rel="apple-touch-icon" href="/comune/icona-180.png">
+  <link rel="stylesheet" href="/comune/liberanos.css">
+  <script src="/comune/traduci.js" defer></script>
+  <script src="/comune/bandiere.js" defer></script>
+  <script src="/comune/selettore_lingua.js" defer></script>
+  <script src="/benvenuto/benvenuto.js" defer></script>
+</head>
+<body class="pagina-benvenuto">
+  <header class="testata">
+    <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="36" height="36"><span data-traduci="comune.liberanos">Liberanos</span></span>
+    <span class="spazio"></span>
+    <div id="lingua"></div>
+  </header>
+
+  <main class="contenuto benvenuto">
+    <div class="logo-benvenuto" id="logo">
+      <img src="/comune/logo-liberanos.png" alt="Liberanos - absolutely yours AI" width="360" height="161">
+      <span class="logo-firma" data-traduci="benvenuto.firma">realizzata da Lomazzi Federico</span>
+    </div>
+
+    <section class="scheda" id="scheda-benvenuto" aria-labelledby="titolo-benvenuto">
+      <div class="intestazione">
+        <div class="titoli">
+          <h1 id="titolo-benvenuto" data-traduci="benvenuto.titolo">Benvenuto in Liberanos</h1>
+          <p class="spiegazione grande" data-traduci="benvenuto.introduzione"></p>
+        </div>
+      </div>
+
+      <div class="testo-benvenuto" id="testo" tabindex="0" aria-labelledby="titolo-cosa">
+        <h2 id="titolo-cosa" data-traduci="benvenuto.cosa_titolo">Cosa farà la procedura</h2>
+        <ol class="passi-procedura compatti" id="passi"></ol>
+
+        <h2 data-traduci="benvenuto.serve_titolo">Cosa le serve</h2>
+        <ul class="elenco-avviso">
+          <li data-traduci="benvenuto.serve.1"></li>
+          <li data-traduci="benvenuto.serve.2"></li>
+        </ul>
+
+        <h2 data-traduci="benvenuto.sapere_titolo">Da sapere prima di iniziare</h2>
+        <ul class="elenco-avviso">
+          <li data-traduci="benvenuto.sapere.1"></li>
+          <li data-traduci="benvenuto.sapere.2"></li>
+          <li data-traduci="benvenuto.sapere.3"></li>
+          <li data-traduci="benvenuto.sapere.4"></li>
+        </ul>
+        <span id="fine-testo" aria-hidden="true"></span>
+      </div>
+
+      <p class="nota-lettura" id="nota-lettura" data-traduci="benvenuto.leggi_tutto">Legga fino in fondo per proseguire.</p>
+      <div class="azioni interne">
+        <button type="button" class="pulsante secondario" id="esci" data-traduci="benvenuto.esci">Esci</button>
+        <button type="button" class="pulsante" id="prosegui" data-traduci="benvenuto.prosegui" disabled>Prosegui</button>
+      </div>
+    </section>
+
+    <section class="scheda" id="scheda-uscita" aria-labelledby="titolo-uscita" hidden>
+      <div class="intestazione">
+        <div class="titoli">
+          <h1 id="titolo-uscita" data-traduci="benvenuto.uscita.titolo">Ha scelto di non proseguire</h1>
+          <p class="spiegazione grande" data-traduci="benvenuto.uscita.testo"></p>
+        </div>
+      </div>
+      <ul class="elenco-avviso uscita">
+        <li data-traduci="benvenuto.uscita.cancellare"></li>
+        <li><span data-traduci="benvenuto.uscita.rimuovere"></span><code class="comando-breve">bash /opt/liberanos/attuale/avvio/disinstalla.sh</code></li>
+        <li data-traduci="benvenuto.uscita.ripensare"></li>
+      </ul>
+      <div class="azioni interne">
+        <button type="button" class="pulsante secondario" id="torna" data-traduci="benvenuto.uscita.torna">Ho cambiato idea</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="piede" id="piede">Liberanos © Lomazzi Federico</footer>
+</body>
+</html>
