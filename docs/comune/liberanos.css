@@ -147,7 +147,7 @@ button { font: inherit; }
 .avanzamento.senza-risposta .barra span { background: var(--testo-secondario); }
 .avviso.scollegato { background: var(--arancio-fondo); color: var(--arancio-testo); }
 .avviso.procedura { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: var(--azzurro-chiaro); color: var(--blu-scuro); }
-.avviso.procedura.errore_certificato { background: var(--rosso-fondo); color: var(--rosso); }
+.avviso.procedura.errore_certificato, .avviso.procedura.limite_certificato { background: var(--rosso-fondo); color: var(--rosso); }
 .avviso.procedura .pulsante { display: inline-flex; align-items: center; text-decoration: none; }
 .modulo { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
 .modulo label { font-size: 14px; font-weight: 600; color: var(--blu-scuro); }

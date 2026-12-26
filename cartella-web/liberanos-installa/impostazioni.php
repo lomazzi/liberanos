@@ -1,3 +1,3 @@
 <?php
 /* Generato da strumenti/crea_rilascio.sh - non modificare a mano */
-return ['versione' => '0.3.4', 'indirizzo' => 'https://github.com/lomazzi/liberanos/releases/download/v0.3.4/scarica.sh', 'impronta' => 'bf0554c82b970864e4c6b6ed4971a9241d9173b9de01d58e999b3d2cdf9ff3d2'];
+return ['versione' => '0.3.5', 'indirizzo' => 'https://github.com/lomazzi/liberanos/releases/download/v0.3.5/scarica.sh', 'impronta' => 'e54246fb3682228e9e4308ea47e7243a032879aa5abdf32eaf1cfcee3a388bad'];

@@ -1,6 +1,6 @@
 <p align="center"><img src="pagina/comune/logo-liberanos.png" width="360" alt="Liberanos - absolutely yours AI"></p>
 
-# Liberanos 0.3.4
+# Liberanos 0.3.5
 
 Liberanos porta una chat ISIDORO su un server di chi la vuole, senza che debba sapere cosa sia un server. Realizzata da Lomazzi Federico.
 
@@ -77,23 +77,23 @@ Lo zip va appoggiato in `/root` di un VPS di prova (Ubuntu 24.04 o 26.04, Debian
 **Server con la 0.3.1 già installata** (aggiornamento, conserva chat, account e chiavi):
 
 ```
-cd /root && unzip -o liberanos-0.3.4.zip
-bash /root/liberanos-0.3.4/avvio/aggiorna.sh --applica --da /root/liberanos-0.3.4
-cat /opt/liberanos/attuale/VERSIONE                                   # atteso: 0.3.4
+cd /root && unzip -o liberanos-0.3.5.zip
+bash /root/liberanos-0.3.5/avvio/aggiorna.sh --applica --da /root/liberanos-0.3.5
+cat /opt/liberanos/attuale/VERSIONE                                   # atteso: 0.3.5
 systemctl list-units 'liberanos-*' --no-pager
 ```
 
 **Server nuovo**, solo controllo, senza modificare nulla:
 
 ```
-cd /root && unzip -o liberanos-0.3.4.zip
-bash /root/liberanos-0.3.4/avvio/avvia.sh --solo-controllo
+cd /root && unzip -o liberanos-0.3.5.zip
+bash /root/liberanos-0.3.5/avvio/avvia.sh --solo-controllo
 ```
 
 Percorso completo su un VPS **vuoto** (prende le porte 80 e 443):
 
 ```
-bash /root/liberanos-0.3.4/avvio/avvia.sh
+bash /root/liberanos-0.3.5/avvio/avvia.sh
 ```
 
 Poi nel browser `https://IP/benvenuto/`, codice di accesso, i passi da 3 a 8 e «Installa la chat». Controlli dal terminale, durante e dopo:
@@ -129,8 +129,8 @@ ls -d /opt/liberanos /var/lib/liberanos /etc/liberanos 2>&1 | grep -c 'No such' 
 Simulare un guasto del controllo, per vedere come viene segnalato:
 
 ```
-LIBERANOS_PROVA_GUASTO=errore:6 bash /root/liberanos-0.3.4/avvio/avvia.sh --solo-controllo
-LIBERANOS_PROVA_GUASTO=fermo:9 LIBERANOS_LIMITE_FERMO=30 bash /root/liberanos-0.3.4/avvio/avvia.sh --solo-controllo
+LIBERANOS_PROVA_GUASTO=errore:6 bash /root/liberanos-0.3.5/avvio/avvia.sh --solo-controllo
+LIBERANOS_PROVA_GUASTO=fermo:9 LIBERANOS_LIMITE_FERMO=30 bash /root/liberanos-0.3.5/avvio/avvia.sh --solo-controllo
 ```
 
 ## Pubblicare un rilascio firmato

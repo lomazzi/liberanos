@@ -7,6 +7,7 @@
 
 readonly VERSIONE_CERTBOT="5.12.1"
 readonly CERTBOT="$CARTELLA_PROGRAMMA/certbot/bin/certbot"
+LIMITE_CERTIFICATO=""
 readonly CONFIG_CERTBOT="$CARTELLA_CONFIG/letsencrypt"
 readonly CARTELLA_ACME="$CARTELLA_DATI/acme"
 
@@ -58,11 +59,26 @@ richiedi_certificato() {
     fi
     install -d -m 0700 "$CONFIG_CERTBOT" "$CARTELLA_DATI/letsencrypt" "$CARTELLA_REGISTRI/letsencrypt"
     annota "richiesta certificato $TIPO $VALORE"
+    LIMITE_CERTIFICATO=""
+    local REGISTRO_CERTBOT="$CARTELLA_LAVORO/certbot.log" INIZIO
+    INIZIO=$(( $(wc -l < "$REGISTRO_CERTBOT" 2>/dev/null || echo 0) + 1 ))
     if ! "$CERTBOT" certonly --non-interactive --agree-tos --register-unsafely-without-email \
         --webroot --webroot-path "$CARTELLA_ACME" --cert-name "$NOME" "${OPZIONI[@]}" \
         --config-dir "$CONFIG_CERTBOT" --work-dir "$CARTELLA_DATI/letsencrypt" --logs-dir "$CARTELLA_REGISTRI/letsencrypt" \
         --deploy-hook "$DOPO_RINNOVO" >> "$CARTELLA_LAVORO/certbot.log" 2>&1 < /dev/null; then
-        ULTIMO_ERRORE_CERTIFICATO="$(grep -E 'Detail:|Error|error' "$CARTELLA_LAVORO/certbot.log" | tail -1 | cut -c1-200)"
+        # solo le righe di questo tentativo: il motivo vero è nel "detail" di Let's Encrypt, non in "An unexpected error occurred"
+        local QUESTA
+        QUESTA="$(tail -n "+$INIZIO" "$REGISTRO_CERTBOT")"
+        ULTIMO_ERRORE_CERTIFICATO="$(grep -oE '"detail": "[^"]+' <<< "$QUESTA" | tail -1 | cut -d'"' -f4)"
+        [ -n "$ULTIMO_ERRORE_CERTIFICATO" ] || ULTIMO_ERRORE_CERTIFICATO="$(grep -A1 'An unexpected error occurred' <<< "$QUESTA" | tail -1)"
+        [ -n "$ULTIMO_ERRORE_CERTIFICATO" ] || ULTIMO_ERRORE_CERTIFICATO="$(grep -E 'Detail:|Error|error' <<< "$QUESTA" | tail -1)"
+        ULTIMO_ERRORE_CERTIFICATO="$(printf '%s' "$ULTIMO_ERRORE_CERTIFICATO" | sed 's/^[[:space:]]*//' | cut -c1-240)"
+        # limite di Let's Encrypt (5 certificati in 7 giorni per lo stesso indirizzo): si dice quando si sblocca
+        if grep -q 'rateLimited' <<< "$QUESTA"; then
+            LIMITE_CERTIFICATO="$(grep -oE 'retry after [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}' <<< "$QUESTA" | tail -1 | sed 's/^retry after //')"
+            [ -n "$LIMITE_CERTIFICATO" ] && LIMITE_CERTIFICATO="$LIMITE_CERTIFICATO UTC"
+            [ -n "$LIMITE_CERTIFICATO" ] || LIMITE_CERTIFICATO="?"
+        fi
         return 1
     fi
     registra_modifica certificato "$NOME"

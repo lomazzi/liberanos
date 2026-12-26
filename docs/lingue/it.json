@@ -738,5 +738,8 @@
   "ripristina.attesa": "Attendo che la chat risponda",
   "ripristina.non_riuscito": "Ripristino non riuscito: i dettagli sono qui sopra.",
   "ripristina.fatto": "Ripristino completato.",
-  "cruscotto.errore.spazio": "Spazio su disco insufficiente per la copia: servono {servono} MB, ne sono liberi {liberi}. Elimina qualche copia vecchia o libera spazio."
+  "cruscotto.errore.spazio": "Spazio su disco insufficiente per la copia: servono {servono} MB, ne sono liberi {liberi}. Elimina qualche copia vecchia o libera spazio.",
+  "avvio.certificato_limite": "Let's Encrypt ha già rilasciato 5 certificati per questo indirizzo IP negli ultimi 7 giorni e per ora non ne dà altri: si sblocca il {quando}.",
+  "avvio.certificato_limite_cosa": "Succede quando lo stesso indirizzo viene reinstallato più volte, anche da chi lo aveva prima di te presso il fornitore. Puoi rilanciare la stessa riga dopo quell'ora, oppure creare il server con un indirizzo IP nuovo.",
+  "procedura.fase.limite_certificato": "Let's Encrypt ha già rilasciato 5 certificati per questo indirizzo IP negli ultimi 7 giorni: si sblocca il {dettaglio}. Rilancia la stessa riga dopo quell'ora, oppure crea il server con un indirizzo IP nuovo."
 }

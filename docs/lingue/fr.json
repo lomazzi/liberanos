@@ -738,5 +738,8 @@
   "ripristina.attesa": "Attente de la réponse du chat",
   "ripristina.non_riuscito": "Restauration échouée : les détails sont ci-dessus.",
   "ripristina.fatto": "Restauration terminée.",
-  "cruscotto.errore.spazio": "Espace disque insuffisant pour la sauvegarde : il faut {servono} Mo, {liberi} sont libres. Supprimez d'anciennes sauvegardes ou libérez de l'espace."
+  "cruscotto.errore.spazio": "Espace disque insuffisant pour la sauvegarde : il faut {servono} Mo, {liberi} sont libres. Supprimez d'anciennes sauvegardes ou libérez de l'espace.",
+  "avvio.certificato_limite": "Let's Encrypt a déjà délivré 5 certificats pour cette adresse IP au cours des 7 derniers jours et n'en délivre plus pour l'instant : la limite est levée le {quando}.",
+  "avvio.certificato_limite_cosa": "Cela arrive quand la même adresse est réinstallée plusieurs fois, y compris par la personne qui l'avait avant vous chez le fournisseur. Vous pouvez relancer la même ligne après cette heure, ou créer le serveur avec une nouvelle adresse IP.",
+  "procedura.fase.limite_certificato": "Let's Encrypt a déjà délivré 5 certificats pour cette adresse IP au cours des 7 derniers jours : la limite est levée le {dettaglio}. Relancez la même ligne après cette heure, ou créez le serveur avec une nouvelle adresse IP."
 }

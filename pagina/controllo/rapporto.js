@@ -194,7 +194,7 @@
       if (dati && dati.fase) {
         procedura = dati;
         disegnaProcedura();
-        if (['pronta', 'errore_certificato'].includes(dati.fase)) {
+        if (['pronta', 'errore_certificato', 'limite_certificato'].includes(dati.fase)) {
           clearInterval(orologioProcedura);
         }
       }

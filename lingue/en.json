@@ -738,5 +738,8 @@
   "ripristina.attesa": "Waiting for the chat to answer",
   "ripristina.non_riuscito": "Restore failed: the details are above.",
   "ripristina.fatto": "Restore completed.",
-  "cruscotto.errore.spazio": "Not enough disk space for the backup: {servono} MB needed, {liberi} free. Delete some old backups or free some space."
+  "cruscotto.errore.spazio": "Not enough disk space for the backup: {servono} MB needed, {liberi} free. Delete some old backups or free some space.",
+  "avvio.certificato_limite": "Let's Encrypt has already issued 5 certificates for this IP address in the last 7 days and will not issue more for now: the limit lifts on {quando}.",
+  "avvio.certificato_limite_cosa": "This happens when the same address is reinstalled several times, even by whoever had it before you at the provider. You can run the same line again after that time, or create the server with a new IP address.",
+  "procedura.fase.limite_certificato": "Let's Encrypt has already issued 5 certificates for this IP address in the last 7 days: the limit lifts on {dettaglio}. Run the same line again after that time, or create the server with a new IP address."
 }

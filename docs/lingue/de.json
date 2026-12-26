@@ -738,5 +738,8 @@
   "ripristina.attesa": "Warten, bis der Chat antwortet",
   "ripristina.non_riuscito": "Wiederherstellung fehlgeschlagen: die Details stehen oben.",
   "ripristina.fatto": "Wiederherstellung abgeschlossen.",
-  "cruscotto.errore.spazio": "Nicht genug Speicherplatz für die Sicherung: {servono} MB nötig, {liberi} frei. Lösche alte Sicherungen oder schaffe Platz."
+  "cruscotto.errore.spazio": "Nicht genug Speicherplatz für die Sicherung: {servono} MB nötig, {liberi} frei. Lösche alte Sicherungen oder schaffe Platz.",
+  "avvio.certificato_limite": "Let's Encrypt hat für diese IP-Adresse in den letzten 7 Tagen bereits 5 Zertifikate ausgestellt und stellt vorerst keine weiteren aus: Die Sperre endet am {quando}.",
+  "avvio.certificato_limite_cosa": "Das passiert, wenn dieselbe Adresse mehrmals neu installiert wird, auch von jemandem, der sie vor dir beim Anbieter hatte. Du kannst dieselbe Zeile nach dieser Uhrzeit erneut ausführen oder den Server mit einer neuen IP-Adresse anlegen.",
+  "procedura.fase.limite_certificato": "Let's Encrypt hat für diese IP-Adresse in den letzten 7 Tagen bereits 5 Zertifikate ausgestellt: Die Sperre endet am {dettaglio}. Führe dieselbe Zeile nach dieser Uhrzeit erneut aus oder lege den Server mit einer neuen IP-Adresse an."
 }

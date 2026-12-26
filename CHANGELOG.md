@@ -1,5 +1,11 @@
 # Registro delle versioni
 
+## 0.3.5 - 26/12/2026
+
+- Certificato: se Let's Encrypt rifiuta, adesso si vede il motivo vero e non più solo «An unexpected error occurred». Per il limite di 5 certificati in 7 giorni sullo stesso indirizzo IP viene detto quando si sblocca e cosa fare.
+- Le righe per il campo «user data» girano in una sottoshell: se finiscono per sbaglio in una console SSH, il codice di accesso non resta esportato nella shell.
+- Nella pagina della riga di avvio i due pulsanti «Copia» sono uguali, bianchi.
+
 ## 0.3.4 - 26/12/2026
 
 - Nuovo logo e nuova icona: il gabbiano con la chiave. Nella barra in alto l'icona va direttamente sul blu, nelle favicon resta su fondo bianco.

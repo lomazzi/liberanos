@@ -29,11 +29,14 @@
     // la riga verifica l'impronta di scarica.sh prima di eseguirlo; scarica.sh verifica la firma del pacchetto
     const r = configurata() ? LIBERANOS_RILASCIO : { indirizzo: 'https://github.com/UTENTE/liberanos/releases/download/vX/scarica.sh', impronta: '0'.repeat(64) };
     const lingua = LiberanosLingue.attiva();
+    // tutto in una sottoshell: se le righe finiscono per errore in una console, il codice non resta esportato nella shell
     const dati = [
       '#!/bin/bash',
+      '(',
       `export LIBERANOS_CODICE='${codice}' LIBERANOS_LINGUA='${lingua}'`,
       'command -v curl >/dev/null || { apt-get -o DPkg::Lock::Timeout=600 update -qq && apt-get -o DPkg::Lock::Timeout=600 install -y -qq curl ca-certificates; }',
-      `curl -fsSL -o /run/liberanos-scarica.sh '${r.indirizzo}' && echo '${r.impronta}  /run/liberanos-scarica.sh' | sha256sum -c --quiet && bash /run/liberanos-scarica.sh`
+      `curl -fsSL -o /run/liberanos-scarica.sh '${r.indirizzo}' && echo '${r.impronta}  /run/liberanos-scarica.sh' | sha256sum -c --quiet && bash /run/liberanos-scarica.sh`,
+      ')'
     ].join('\n');
     const console = `command -v curl >/dev/null || { apt-get -o DPkg::Lock::Timeout=600 update -qq && apt-get -o DPkg::Lock::Timeout=600 install -y -qq curl ca-certificates; }; curl -fsSL -o /tmp/liberanos-scarica.sh '${r.indirizzo}' && echo '${r.impronta}  /tmp/liberanos-scarica.sh' | sha256sum -c --quiet && LIBERANOS_LINGUA='${lingua}' bash /tmp/liberanos-scarica.sh`;
     return { dati, console };

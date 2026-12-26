@@ -233,6 +233,12 @@ PYTHON
 }
 
 errore_certificato() {
+    if [ -n "${LIMITE_CERTIFICATO:-}" ]; then
+        dice_errore avvio.certificato_limite "quando=$LIMITE_CERTIFICATO"
+        dice avvio.certificato_limite_cosa
+        scrivi_procedura limite_certificato "" "$LIMITE_CERTIFICATO"
+        exit 1
+    fi
     dice_errore avvio.certificato_fallito "dettaglio=${ULTIMO_ERRORE_CERTIFICATO:-?}"
     scrivi_procedura errore_certificato "" "${ULTIMO_ERRORE_CERTIFICATO:-}"
     exit 1
