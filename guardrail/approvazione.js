@@ -110,7 +110,7 @@
       '.lg-pulsante{border-radius:12px;padding:10px 18px;font-size:.95rem;font-weight:600;cursor:pointer;border:1px solid #3a4654;background:transparent;color:#E8EEF5;min-height:44px}',
       '.lg-pulsante.lg-principale{background:#D6ECFA;color:#0A2342;border-color:#D6ECFA}',
       '.lg-pulsante:focus-visible{outline:2px solid #9fe7a4;outline-offset:2px}',
-      '.lg-barra{display:flex;justify-content:center;margin:6px auto 2px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}',
+      '.lg-barra{position:relative;z-index:5;display:flex;justify-content:center;margin:6px auto 2px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}',
       '.lg-interruttore{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(127,140,155,.35);background:transparent;color:inherit;border-radius:999px;padding:4px 12px 4px 8px;font-size:12.5px;line-height:1.4;cursor:pointer;opacity:.9}',
       '.lg-interruttore[disabled]{cursor:default;opacity:.65}',
       '.lg-interruttore:hover:not([disabled]){opacity:1;border-color:rgba(127,140,155,.7)}',
@@ -297,6 +297,28 @@
     interruttore.setAttribute('aria-checked', off ? 'false' : 'true');
     interruttore.title = off ? '' : testo('interruttore_aiuto');
     interruttore.lastChild.textContent = off ? testo('interruttore_spento') : testo('interruttore_acceso');
+    requestAnimationFrame(function () { scostaDalPiede(barra); });
+  }
+
+  function scostaDalPiede(barra) {
+    // il piè di pagina di LibreChat sta in posizione assoluta sopra lo spazio sotto la casella: la barra si stacca quanto serve
+    var interruttore = barra.firstChild;
+    if (!interruttore || !document.elementsFromPoint) { return; }
+    barra.style.marginBottom = '';
+    var r = interruttore.getBoundingClientRect();
+    if (!r.width || !r.height) { return; }
+    var copre = 0;
+    var y = r.top + r.height / 2;
+    [r.left + 3, r.left + r.width / 2, r.right - 3].forEach(function (x) {
+      document.elementsFromPoint(x, y).forEach(function (sopra) {
+        if (sopra === barra || barra.contains(sopra) || sopra.contains(barra)) { return; }
+        var q = sopra.getBoundingClientRect();
+        // solo strisce basse come il piè di pagina, non i contenitori grandi della pagina
+        if (q.height > 160 || q.bottom <= r.top || q.top >= r.bottom) { return; }
+        copre = Math.max(copre, r.bottom - q.top);
+      });
+    });
+    if (copre > 0) { barra.style.marginBottom = Math.ceil(copre + 6) + 'px'; }
   }
 
   function cambiaStato() {
@@ -390,7 +412,12 @@
   }, true);
 
   leggiStato(60);
-  setInterval(function () { seguiConversazione(); if (statoChat && !document.getElementById('lg-barra')) { disegnaBarra(); } }, 800);
+  setInterval(function () {
+    seguiConversazione();
+    var barra = document.getElementById('lg-barra');
+    if (statoChat && !barra) { disegnaBarra(); } else if (barra) { scostaDalPiede(barra); }
+  }, 800);
+  window.addEventListener('resize', function () { var barra = document.getElementById('lg-barra'); if (barra) { scostaDalPiede(barra); } });
   if (window.MutationObserver) {
     // la chat ridisegna spesso la pagina: si controlla al più una volta per fotogramma
     var inAttesa = false;

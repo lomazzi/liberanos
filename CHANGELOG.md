@@ -1,5 +1,9 @@
 # Registro delle versioni
 
+## 0.4.1 - 28/12/2026
+
+- Chat: l'interruttore dell'anonimizzazione non finisce più sotto il piè di pagina di LibreChat. Il piè di pagina sta in posizione assoluta nello spazio sotto la casella: quando la conversazione si allungava, copriva l'interruttore (che non si poteva più cliccare) e le due scritte si sovrapponevano. Adesso l'interruttore misura il piè di pagina e si alza quanto serve, anche quando la finestra cambia misura; tutti e due restano leggibili.
+
 ## 0.4.0 - 28/12/2026
 
 **Guardrail, sezione Anonimizzazione**
