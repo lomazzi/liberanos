@@ -31,7 +31,7 @@ DOVE = ("utente", "assistente", "sistema", "strumenti", "argomenti", "indici")
 APPROVAZIONI = ("sempre", "dati", "mai")
 NON_LEGGIBILI = ("consenti", "blocca")
 DISATTIVABILE = ("nessuno", "amministratori", "account", "tutti")
-PROFILI = ("generale", "logistica", "studio")
+PROFILI = ("generale", "logistica", "studio", "prudente")
 DURATA_LASCIAPASSARE = 900
 
 # riconoscitori di serie: nome -> etichetta del segnaposto di serie
@@ -49,6 +49,9 @@ MASSIMO_PAROLE = 300
 MASSIMO_ESEMPI = 20
 LUNGHEZZA_MODELLO = 300
 FINESTRA_CONTESTO = 40
+# un valore riconosciuto si cerca anche altrove nella conversazione solo se è almeno così lungo, e al massimo per tante varianti
+MINIMO_NOTO = 6
+MASSIMO_NOTI = 5000
 # secondi che una regola scritta a mano può impiegare sui testi costruiti per metterla alla prova
 LIMITE_RESISTENZA = 0.8
 # oltre questo numero di dati in un solo testo non si oscura a metà: la richiesta si ferma
@@ -100,16 +103,23 @@ LUNGHEZZE_IBAN = {
     "XK": 20,
 }
 
-INIZIO_IBAN = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{2})([0-9]{2})")
+INIZIO_IBAN = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{2}) ?([0-9]{2})")
+IBAN_SENZA_PAESE = re.compile(r"(?<![A-Za-z0-9])[0-9]{2} ?[A-Za-z] ?(?:[0-9] ?){10}(?:[A-Za-z0-9] ?){11}[A-Za-z0-9](?![A-Za-z0-9])")
 CARTA = re.compile(r"(?<![0-9])(?:[0-9][ -]?){11,18}[0-9](?![0-9])")
 CODICE_FISCALE = re.compile(
     r"(?<![A-Za-z0-9])[A-Za-z]{6}[0-9LMNPQRSTUVlmnpqrstuv]{2}[ABCDEHLMPRSTabcdehlmprst]"
     r"[0-9LMNPQRSTUVlmnpqrstuv]{2}[A-Za-z][0-9LMNPQRSTUVlmnpqrstuv]{3}[A-Za-z](?![A-Za-z0-9])")
 # la partita IVA conta solo se annunciata ("P.IVA", "partita IVA", "VAT", "IT" davanti): 11 cifre da sole sono troppo spesso un codice
-PARTITA_IVA = re.compile(
-    r"(?i)(?:(?<![A-Za-z0-9])(?:p\.?\s?iva|partita\s+iva|n\.?\s?iva|vat(?:\s*(?:no|nr|number|id|reg(?:istration)?))?|"
-    r"ust-?id(?:nr)?|tva(?:\s+intracommunautaire)?|c\.?\s?f\.?(?:\s*e\s*p\.?\s?iva)?|codice\s+fiscale)\.?\s*[:.]?\s*"
-    r"(?:n\.?|nr\.?|°)?\s*(?:IT\s?)?|(?<![A-Za-z0-9])IT\s?)([0-9]{11})(?![A-Za-z0-9])")
+PAROLE_PIVA = (r"(?:p\.?\s?iva|piva|partita\s+iva|n\.?\s?iva|iva|vat(?:\s*(?:no|nr|number|id|code|reg(?:istration)?))?|"
+               r"ust-?id(?:nr)?|ust\.?-?idnr|mwst(?:-?nr)?|tva(?:\s+intracommunautaire)?|c\.?\s?f\.?(?:\s*e\s*p\.?\s?iva)?|"
+               r"codice\s+fiscale)")
+NUMERO_PIVA = re.compile(r"(?<![A-Za-z0-9])(IT\s?)?([0-9]{11})(?![A-Za-z0-9])")
+# "P.IVA: …", "partita IVA n. …", "la mia piva è …", "IVA …"
+PIVA_PRIMA = re.compile(r"(?i)(?<![A-Za-z0-9])" + PAROLE_PIVA + r"\.?(?:\s+(?:[\w']{1,12}\s+){0,3}?(?:è|e'|is|ist|est|=)\s*"
+                        r"|\s*[:.]?\s*(?:(?:n|nr|no|num|numero)\.?\s*|n°\s*|°\s*)?)$")
+# "… è la mia partita IVA", "… (P.IVA)", "…, VAT number"
+PIVA_DOPO = re.compile(r"(?i)^\s*[(\[]?\s*[,;:-]?\s*(?:(?:è|e'|is|ist|est|=)\s+)?(?:(?:la|il|mia|mio|my|our|nostra|sua|del|della|"
+                       r"di|of|the|our|unsere|meine|notre|ma)\s+){0,3}" + PAROLE_PIVA + r"(?![A-Za-z0-9])")
 EMAIL = re.compile(r"(?<![\w.+%-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,24}(?![\w-])")
 # (modello, cifre minime, cifre massime): con "+" il numero internazionale; con "00" serve un separatore dopo il prefisso,
 # altrimenti un EAN che comincia con 00 sembrerebbe un telefono; fissi e cellulari italiani hanno 9 o 10 cifre
@@ -345,10 +355,14 @@ def rileva(nome, testo):
             if codice_fiscale_valido(m.group()):
                 yield m.start(), m.end()
     elif nome == "partita_iva":
-        for m in PARTITA_IVA.finditer(testo):
-            if partita_iva_valida(m.group(1)):
+        for m in NUMERO_PIVA.finditer(testo):
+            if not partita_iva_valida(m.group(2)):
+                continue
+            # 11 cifre da sole sono troppo spesso un codice: serve una parola che la annunci, prima o dopo, oppure IT davanti
+            prima = re.sub(r"[_\"'`\t]", " ", testo[max(0, m.start() - 60):m.start()])
+            if m.group(1) or PIVA_PRIMA.search(prima) or PIVA_DOPO.match(testo[m.end():m.end() + 60]):
                 # si copre il numero: la parola che lo annuncia resta, all'AI serve sapere che lì c'era una partita IVA
-                yield m.start(1), m.end(1)
+                yield m.start(2), m.end(2)
     elif nome == "email":
         for m in EMAIL.finditer(testo):
             yield m.start(), m.end()
@@ -396,6 +410,11 @@ def tratti_iban(testo):
             continue
         if iban_valido("".join(raccolti)):
             yield m.start(), ultimo
+    # l'IBAN italiano (o di San Marino, stessa forma) scritto senza la sigla: vale se con la sigla supera il modulo 97
+    for m in IBAN_SENZA_PAESE.finditer(testo):
+        cifre = compatto(m.group())
+        if any(iban_valido(paese + cifre) for paese in ("IT", "SM")):
+            yield m.start(), m.end()
 
 
 # ---------------------------------------------------------------- regole
@@ -436,6 +455,9 @@ def regole_profilo(nome="generale", nomi=None):
                esempi_si=["scrivi a mario.rossi@example.com"]),
         regola("telefoni", "Numeri di telefono", "rilevatore", ["telefono"], "oscura", "TELEFONO", attiva=False,
                esempi_si=["chiamami al +39 347 123 4567"]),
+        # l'ultima: tutto ciò che sembra un codice e che nessuna regola sopra ha deciso; accesa nel profilo prudente
+        regola("codici-lunghi", "Qualsiasi codice lungo (prudente)", "rilevatore", ["codice"], "oscura", "CODICE", attiva=False,
+               lunghezza=[9, 0], esempi_si=["il valore è ZX93KQ7781"], esempi_no=["il 28/12/2026 alle 10:30, totale 1.250,00 euro"]),
     ]
     if nome == "logistica":
         # magazzino e spedizioni: codici a barre, colli e documenti di trasporto passano sempre; le carte solo se annunciate
@@ -452,6 +474,11 @@ def regole_profilo(nome="generale", nomi=None):
                 voce["prima"] = list(PAROLE_ANNUNCIO["carta"])
                 voce["finestra"] = 0
                 voce["esempi_no"] = ["4532015112830366 in magazzino"]
+    elif nome == "prudente":
+        # tutto coperto salvo ciò che si dichiara libero: i codici annunciati passano, ogni altro codice lungo diventa [CODICE_n]
+        for voce in regole:
+            if voce["id"] in ("email", "telefoni", "codici-lunghi"):
+                voce["attiva"] = True
     elif nome == "studio":
         # studio professionale: anagrafiche protette, recapiti coperti, i riferimenti di pratica restano leggibili
         for voce in regole:
@@ -868,6 +895,27 @@ class TroppiRiscontri(Exception):
     pass
 
 
+class RegolaNota:
+    """Un valore già riconosciuto in un punto della conversazione: le sue varianti, ovunque compaiano, prendono lo stesso segnaposto."""
+
+    def __init__(self, regola_, valore):
+        self.regola = regola_
+        self.valore = valore
+        for nome in ("id", "nome", "azione", "etichetta", "ripristina", "posizione", "dati"):
+            setattr(self, nome, getattr(regola_, nome))
+        self.fidata = True
+
+
+def varianti(valore):
+    # come lo stesso dato può ricomparire scritto diversamente: con o senza spazi e trattini, l'IBAN senza la sigla del paese
+    pulito = " ".join(valore.split())
+    compattato = compatto(valore)
+    elenco = {pulito, compattato}
+    if re.fullmatch(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}", compattato):
+        elenco.add(compattato[2:])
+    return [v for v in elenco if len(v) >= MINIMO_NOTO]
+
+
 class Motore:
     """Le regole in ordine: per ogni tratto del testo decide la prima regola che lo prende, le altre non lo toccano."""
 
@@ -884,6 +932,22 @@ class Motore:
         self.regole = [RegolaCompilata(r, i) for i, r in enumerate(anon["regole"]) if r["attiva"]] if self.attivo else []
         # chi esegue il motore in un processo a parte riceve qui il numero della regola che sta per lavorare
         self.avviso = avviso
+        self.noti = None
+        self.per_variante = {}
+
+    def imposta_noti(self, coppie):
+        """Valori già riconosciuti nella conversazione, (regola, valore): vengono prima di ogni regola, in ogni parte della richiesta."""
+        self.per_variante = {}
+        for regola_, valore in coppie:
+            for variante in varianti(valore):
+                chiave = variante.upper()
+                if chiave not in self.per_variante and len(self.per_variante) < MASSIMO_NOTI:
+                    self.per_variante[chiave] = RegolaNota(regola_, valore)
+        if not self.per_variante:
+            self.noti = None
+            return
+        alternative = sorted((re.escape(v) for v in self.per_variante), key=len, reverse=True)
+        self.noti = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(alternative) + r")(?![A-Za-z0-9])", re.IGNORECASE)
 
     def trova(self, testo, dove="utente", contesto=""):
         """Le decisioni sul testo: (inizio, fine, regola) in ordine di posizione, comprese quelle che lasciano passare."""
@@ -896,6 +960,16 @@ class Motore:
             testo = f"{contesto}: {testo}"
         # i tratti già presi, in ordine e senza sovrapposizioni: inizi e fini crescono insieme, si cerca con bisect
         presi, inizi, fini = [], [], []
+        if self.noti is not None:
+            limite = 0
+            for m in self.noti.finditer(testo):
+                nota = self.per_variante[m.group().upper()]
+                # una variante vale solo dove vale la regola che ha riconosciuto il valore
+                if m.start() >= spostamento and m.start() >= limite and dove in nota.regola.dove:
+                    presi.append((m.start(), m.end(), nota))
+                    limite = m.end()
+            inizi = [p[0] for p in presi]
+            fini = [p[1] for p in presi]
         for regola_ in self.regole:
             if dove not in regola_.dove:
                 continue
@@ -926,7 +1000,13 @@ class Motore:
 def chiave_valore(regola_, valore):
     # lo stesso IBAN scritto con o senza spazi è lo stesso dato e riceve lo stesso segnaposto
     valori = regola_.dati["valori"] if regola_.fidata else []
-    if any(v in ("iban", "carta", "codice_fiscale", "partita_iva", "gs1") for v in valori):
+    if "iban" in valori:
+        # l'IBAN scritto senza sigla del paese è lo stesso IBAN con la sigla
+        cifre = compatto(valore)
+        if cifre[:2].isdigit():
+            cifre = ("IT" if iban_valido("IT" + cifre) else "SM") + cifre
+        return cifre
+    if any(v in ("carta", "codice_fiscale", "partita_iva", "gs1") for v in valori):
         return compatto(valore)
     if "telefono" in valori:
         return re.sub(r"[^0-9+]", "", valore)
@@ -997,7 +1077,10 @@ class Sessione:
             voce = {"inizio": inizio, "fine": fine, "regola": regola_.id, "nome": regola_.nome, "azione": regola_.azione,
                     "numero": regola_.posizione + 1}
             if regola_.azione in ("oscura", "ferma"):
-                segnaposto = self.segnaposto(regola_, testo[inizio:fine])
+                if isinstance(regola_, RegolaNota):
+                    segnaposto = self.segnaposto(regola_.regola, regola_.valore)
+                else:
+                    segnaposto = self.segnaposto(regola_, testo[inizio:fine])
                 parti.append(testo[posizione:inizio])
                 parti.append(segnaposto)
                 posizione = fine
@@ -1138,12 +1221,44 @@ def testi_messaggi(messaggi):
                 yield messaggio[campo]
 
 
+def testi_con_dove(messaggi):
+    for messaggio in messaggi:
+        if not isinstance(messaggio, dict):
+            continue
+        dove = DOVE_RUOLO.get(messaggio.get("role"), "utente")
+        contenuto = messaggio.get("content")
+        if isinstance(contenuto, str):
+            yield contenuto, dove
+        elif isinstance(contenuto, list):
+            for parte in contenuto:
+                if isinstance(parte, dict) and isinstance(parte.get("text"), str):
+                    yield parte["text"], dove
+        for chiamata in messaggio.get("tool_calls") or []:
+            funzione = chiamata.get("function") if isinstance(chiamata, dict) else None
+            if isinstance(funzione, dict) and isinstance(funzione.get("arguments"), str):
+                yield funzione["arguments"], "argomenti"
+        for campo in ("reasoning", "reasoning_content"):
+            if isinstance(messaggio.get(campo), str):
+                yield messaggio[campo], "assistente"
+
+
+def scopri_noti(messaggi, motore):
+    # prima passata: ciò che le regole riconoscono in un punto qualsiasi della conversazione vale per tutta la conversazione
+    coppie = []
+    for testo, dove in testi_con_dove(messaggi):
+        for inizio, fine, regola_ in motore.trova(testo, dove):
+            if regola_.azione in ("oscura", "ferma") and fine - inizio >= MINIMO_NOTO:
+                coppie.append((regola_, testo[inizio:fine]))
+    motore.imposta_noti(coppie)
+
+
 def oscura_chat(corpo, esame, nota_modello):
     messaggi = corpo.get("messages")
     if not isinstance(messaggi, list):
         return
     for testo in testi_messaggi(messaggi):
         esame.sessione.riserva(testo)
+    scopri_noti(messaggi, esame.motore)
     ruoli = [m.get("role") if isinstance(m, dict) else None for m in messaggi]
     ultimo_utente = max((i for i, r in enumerate(ruoli) if r == "user"), default=-1)
     ultimo_assistente = max((i for i, r in enumerate(ruoli) if r == "assistant"), default=-1)

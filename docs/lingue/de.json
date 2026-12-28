@@ -975,5 +975,7 @@
   "guardrail.regola.telefoni": "Telefonnummern",
   "guardrail.regola.codici-gs1": "GS1-Strichcodes (EAN, GTIN, SSCC)",
   "guardrail.regola.riferimenti-trasporto": "Sendungs- und Paketnummern",
-  "guardrail.regola.pratiche": "Akten- und Protokollzeichen"
+  "guardrail.regola.pratiche": "Akten- und Protokollzeichen",
+  "guardrail.regola.codici-lunghi": "Jeder lange Code (vorsichtig)",
+  "cruscotto.guardrail.profili.prudente": "Vorsichtig: verdeckt jeden nicht erklärten Code"
 }

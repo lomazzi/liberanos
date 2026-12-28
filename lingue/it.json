@@ -975,5 +975,7 @@
   "guardrail.regola.telefoni": "Numeri di telefono",
   "guardrail.regola.codici-gs1": "Codici a barre GS1 (EAN, GTIN, SSCC)",
   "guardrail.regola.riferimenti-trasporto": "Numeri di spedizione e colli",
-  "guardrail.regola.pratiche": "Riferimenti di pratica e protocollo"
+  "guardrail.regola.pratiche": "Riferimenti di pratica e protocollo",
+  "guardrail.regola.codici-lunghi": "Qualsiasi codice lungo (prudente)",
+  "cruscotto.guardrail.profili.prudente": "Prudente: copre ogni codice non dichiarato"
 }

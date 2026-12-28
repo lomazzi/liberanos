@@ -975,5 +975,7 @@
   "guardrail.regola.telefoni": "Phone numbers",
   "guardrail.regola.codici-gs1": "GS1 barcodes (EAN, GTIN, SSCC)",
   "guardrail.regola.riferimenti-trasporto": "Shipment and parcel numbers",
-  "guardrail.regola.pratiche": "Case and file references"
+  "guardrail.regola.pratiche": "Case and file references",
+  "guardrail.regola.codici-lunghi": "Any long code (cautious)",
+  "cruscotto.guardrail.profili.prudente": "Cautious: covers every undeclared code"
 }

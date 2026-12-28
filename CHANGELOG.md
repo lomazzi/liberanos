@@ -1,5 +1,13 @@
 # Registro delle versioni
 
+## 0.4.2 - 28/12/2026
+
+- IBAN italiano riconosciuto anche senza la sigla IT davanti (es. «60X0542811101000000123456»): vale se con IT, o SM per San Marino, supera il controllo modulo 97. Riconosciuto anche con uno spazio dopo la sigla («IT 60 X054…»). Prima un IBAN scritto così partiva in chiaro e, restando nella storia, ripartiva a ogni messaggio successivo.
+- Partita IVA annunciata in più modi: «piva», «IVA», «la mia P.IVA è…», «MwSt-Nr.», e anche con la parola dopo il numero («01114601006 è la mia partita IVA», «01114601006 (P.IVA)»). Undici cifre senza nessuna di queste parole restano un codice.
+- Un dato riconosciuto in un punto della conversazione vale per tutta la conversazione: dove ricompare scritto in un modo che da solo non si riconoscerebbe (senza la parola che lo annuncia, senza sigla del paese, con o senza spazi) prende lo stesso segnaposto. Vale nelle parti della richiesta in cui vale la regola che l'ha riconosciuto.
+- Nuova regola in fondo alla tabella, «Qualsiasi codice lungo (prudente)»: copre ogni codice di almeno 9 lettere e cifre che nessuna regola sopra ha lasciato passare, per i dati che nessun riconoscitore conosce. Spenta nel profilo Generale, accesa nel nuovo profilo «Prudente», dove passano solo i codici annunciati o dichiarati.
+- Lo stesso IBAN scritto con e senza sigla del paese prende un solo segnaposto.
+
 ## 0.4.1 - 28/12/2026
 
 - Chat: l'interruttore dell'anonimizzazione non finisce più sotto il piè di pagina di LibreChat. Il piè di pagina sta in posizione assoluta nello spazio sotto la casella: quando la conversazione si allungava, copriva l'interruttore (che non si poteva più cliccare) e le due scritte si sovrapponevano. Adesso l'interruttore misura il piè di pagina e si alza quanto serve, anche quando la finestra cambia misura; tutti e due restano leggibili.

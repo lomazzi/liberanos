@@ -1,3 +1,3 @@
 /* Generato da strumenti/crea_rilascio.sh - non modificare a mano */
 'use strict';
-const LIBERANOS_RILASCIO = { versione: '0.4.1', indirizzo: 'https://github.com/lomazzi/liberanos/releases/download/v0.4.1/scarica.sh', impronta: '6fb7e1a7b24868ae67af4264ca451530b728356b1b80df1075c69b03af126c36' };
+const LIBERANOS_RILASCIO = { versione: '0.4.2', indirizzo: 'https://github.com/lomazzi/liberanos/releases/download/v0.4.2/scarica.sh', impronta: '186fd02f8e4e26e4754076616f9a6baa85540510c116fa9f92c5525452d925a9' };

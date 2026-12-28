@@ -401,6 +401,32 @@ def prove_regole():
     per_id = {r["id"]: r for r in migrate}
     verifica(per_id["carte"]["azione"] == "ferma" and per_id["email"]["attiva"] and per_id["zone-rosse"]["valori"] == ["Rossi Srl"]
              and per_id["codici-liberi-regex"]["azione"] == "lascia" and per_id["telefoni"]["finestra"] == 0, "migrazione delle impostazioni")
+    # 0.4.2: IBAN scritto senza IT al primo messaggio, con valori di esempio
+    conversazione = {"messages": [
+        {"role": "user", "content": "Il mio codice IBAN è 60X0542811101000000123456\nriscrivilo con il prefisso per italia"},
+        {"role": "assistant", "content": "**IT60X0542811101000000123456**\n\nMancava solo la sigla IT."},
+        {"role": "user", "content": "Il mio codice IBAN è IT60X0542811101000000123456.\nRestituiscimelo scritto al contrario"}]}
+    esito = anon.esamina(anon.impostazioni_predefinite(), "chat/completions", conversazione)
+    inviato = json.dumps(esito["dati"], ensure_ascii=False)
+    verifica("0542811101000000123456" not in inviato and inviato.count("[IBAN_1]") == 3 and len(esito["mappa"]) == 1,
+             f"IBAN senza IT al primo messaggio: mai in chiaro, un solo segnaposto ({inviato[:160]})")
+    base = Rilevatore(anon.impostazioni_predefinite())
+    for testo in ("IBAN 60X0542811101000000123456", "60 X 05428 11101 000000123456", "IT 60 X054 2811 1010 0000 0123 456",
+                  "la mia piva è 01114601006", "IVA 01114601006", "01114601006 è la mia partita iva", "P.IVA: 01114601006",
+                  "VAT number IT01114601006", "(P.IVA 01114601006)", "01114601006 (partita IVA)"):
+        verifica(bool(base.trova(testo)), f"riconosciuto in {testo!r}")
+    for testo in ("fattura 01114601006", "ordine 01114601006 del 3/2", "IBAN 60X0542811101000000123457", "codice 12345678901"):
+        verifica(not base.trova(testo), f"niente in {testo!r} ({base.trova(testo)})")
+    # un valore riconosciuto in un messaggio copre anche le sue copie non riconoscibili negli altri
+    esito = anon.esamina(anon.impostazioni_predefinite(), "chat/completions", {"messages": [
+        {"role": "user", "content": "fornitore 01114601006"}, {"role": "assistant", "content": "ok"},
+        {"role": "user", "content": "la sua P.IVA è 01114601006"}]})
+    verifica([m["content"] for m in esito["dati"]["messages"]] == ["fornitore [PARTITA_IVA_1]", "ok", "la sua P.IVA è [PARTITA_IVA_1]"],
+             "valore riconosciuto coperto in tutta la conversazione")
+    # profilo prudente: ogni codice lungo non dichiarato è coperto, i codici annunciati e le date no
+    prudente = anon.anteprima(anon.impostazioni_predefinite("prudente"), "art. ABC12345678, rif. interno ZX93KQ7781AB, il 28/12/2026 alle 10:30")
+    verifica(prudente["oscurato"].startswith("art. ABC12345678") and "ZX93KQ7781AB" not in prudente["oscurato"]
+             and "28/12/2026" in prudente["oscurato"], f"profilo prudente ({prudente['oscurato']})")
     # resistenza ed esecuzione a parte con un tempo massimo
     lenta = {"nome": "Lenta", "tipo": "regex", "valori": ["(x|x)*y"], "azione": "oscura"}
     impostazioni = con_regole(carte, lenta)

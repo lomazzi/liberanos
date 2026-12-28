@@ -975,5 +975,7 @@
   "guardrail.regola.telefoni": "Numéros de téléphone",
   "guardrail.regola.codici-gs1": "Codes-barres GS1 (EAN, GTIN, SSCC)",
   "guardrail.regola.riferimenti-trasporto": "Numéros d'expédition et de colis",
-  "guardrail.regola.pratiche": "Références de dossier et de protocole"
+  "guardrail.regola.pratiche": "Références de dossier et de protocole",
+  "guardrail.regola.codici-lunghi": "Tout code long (prudent)",
+  "cruscotto.guardrail.profili.prudente": "Prudent : masque tout code non déclaré"
 }
