@@ -16,12 +16,12 @@
   <script src="/comune/traduci.js" defer></script>
   <script src="/comune/bandiere.js" defer></script>
   <script src="/comune/selettore_lingua.js" defer></script>
-  <script src="/cruscotto/cruscotto.js" defer></script>
+  <script src="/dashboard/cruscotto.js" defer></script>
 </head>
 <body>
   <header class="testata">
     <span class="marchio"><img class="tessera" src="/comune/icona-liberanos.png" alt="" width="54" height="40"><span data-traduci="comune.liberanos">Liberanos</span></span>
-    <span class="sottotitolo" data-traduci="cruscotto.titolo">Cruscotto</span>
+    <span class="sottotitolo" data-traduci="cruscotto.titolo">Dashboard</span>
     <span class="spazio"></span>
     <div id="lingua"></div>
     <button type="button" class="pulsante secondario piccolo" id="esci" data-traduci="accesso.esci">Esci</button>
@@ -172,6 +172,75 @@
             <div class="scorrevole"><table class="tabella-modelli intera matrice" id="matrice"></table></div>
             <div class="esito-passo" hidden></div>
             <div class="azioni-passo"><button type="button" class="pulsante" id="applica-potenziamenti" data-traduci="cruscotto.verifica_applica">Verifica e applica</button></div>
+          </div>
+        </section>
+
+        <section class="scheda pannello" data-sezione="guardrail" hidden>
+          <div class="intestazione"><div class="titoli">
+            <h1 data-traduci="cruscotto.sezione.guardrail">Guardrail</h1>
+            <p class="spiegazione" data-traduci="cruscotto.guardrail.spiegazione"></p>
+          </div></div>
+          <div class="modulo" id="modulo-guardrail">
+            <label class="casella testa-potenziamento riga-guardrail">
+              <input type="checkbox" id="guardrail-attivo">
+              <span class="testi-modello"><strong data-traduci="cruscotto.guardrail.attivo">Guardrail attivo</strong>
+                <span class="descrizione-passo" data-traduci="cruscotto.guardrail.attivo_nota"></span></span>
+            </label>
+            <p class="avviso attesa" id="guardrail-spento" data-traduci="cruscotto.guardrail.spento_avviso" hidden></p>
+            <div class="griglia-indicatori" id="guardrail-contatori"></div>
+
+            <h2 class="sottotitolo-passo" data-traduci="cruscotto.guardrail.anonimizzazione">Anonimizzazione</h2>
+            <p class="nota-piccola" data-traduci="cruscotto.guardrail.anonimizzazione_spiegazione"></p>
+            <label class="casella riga-guardrail"><input type="checkbox" id="anonimizzazione-attiva">
+              <span data-traduci="cruscotto.guardrail.anonimizzazione_attiva">Anonimizzazione attiva</span></label>
+
+            <h3 class="sottotitolo-sezione" data-traduci="cruscotto.guardrail.regole">Regole</h3>
+            <p class="nota-piccola" data-traduci="cruscotto.guardrail.regole_nota"></p>
+            <div class="barra-regole">
+              <label class="campo-barra"><span data-traduci="cruscotto.guardrail.profilo">Profilo</span>
+                <select class="campo normale" id="guardrail-profilo"></select></label>
+              <button type="button" class="pulsante secondario" id="guardrail-carica-profilo" data-traduci="cruscotto.guardrail.carica_profilo">Carica profilo</button>
+              <button type="button" class="pulsante secondario" id="guardrail-nuova-regola" data-traduci="cruscotto.guardrail.nuova_regola">Nuova regola</button>
+              <button type="button" class="pulsante secondario" id="guardrail-esporta" data-traduci="cruscotto.guardrail.esporta">Esporta</button>
+              <label class="pulsante secondario" for="guardrail-importa"><span data-traduci="cruscotto.guardrail.importa">Importa</span>
+                <input type="file" id="guardrail-importa" accept="application/json,.json" hidden></label>
+            </div>
+            <ol class="elenco-regole" id="guardrail-regole"></ol>
+            <p class="nota-piccola" id="guardrail-regole-conteggio"></p>
+
+            <h3 class="sottotitolo-sezione"><label for="guardrail-disattivabile" data-traduci="cruscotto.guardrail.interruttore">Interruttore nella chat</label></h3>
+            <p class="nota-piccola" data-traduci="cruscotto.guardrail.interruttore_nota"></p>
+            <select class="campo normale" id="guardrail-disattivabile"></select>
+            <div class="caselle-guardrail margine-sopra" id="guardrail-account" hidden></div>
+            <label class="casella riga-guardrail margine-sopra"><input type="checkbox" id="guardrail-fermi-sempre">
+              <span class="testi-modello"><span data-traduci="cruscotto.guardrail.fermi_sempre">I messaggi da fermare restano fermati anche con l'anonimizzazione spenta</span>
+                <span class="descrizione-passo" data-traduci="cruscotto.guardrail.fermi_sempre_nota"></span></span></label>
+
+            <h3 class="sottotitolo-sezione"><label for="guardrail-approvazione" data-traduci="cruscotto.guardrail.approvazione">Approvazione prima dell'invio</label></h3>
+            <p class="nota-piccola" data-traduci="cruscotto.guardrail.approvazione_nota"></p>
+            <select class="campo normale" id="guardrail-approvazione"></select>
+
+            <h3 class="sottotitolo-sezione"><label for="guardrail-non-leggibili" data-traduci="cruscotto.guardrail.non_leggibili">Immagini, audio e file allegati</label></h3>
+            <p class="nota-piccola" data-traduci="cruscotto.guardrail.non_leggibili_nota"></p>
+            <select class="campo normale" id="guardrail-non-leggibili"></select>
+
+            <h3 class="sottotitolo-sezione" data-traduci="cruscotto.guardrail.strumenti">Strumenti che ricevono i valori veri</h3>
+            <p class="nota-piccola" data-traduci="cruscotto.guardrail.strumenti_nota"></p>
+            <div class="caselle-guardrail" id="guardrail-strumenti"></div>
+
+            <h3 class="sottotitolo-sezione"><label for="guardrail-tempo" data-traduci="cruscotto.guardrail.tempo">Tempo massimo di controllo</label></h3>
+            <p class="nota-piccola" data-traduci="cruscotto.guardrail.tempo_nota"></p>
+            <div class="riga-numero"><input class="campo normale corto" type="number" id="guardrail-tempo" min="1" max="60" step="1">
+              <span data-traduci="cruscotto.guardrail.secondi">secondi</span></div>
+
+            <h3 class="sottotitolo-sezione"><label for="guardrail-prova-testo" data-traduci="cruscotto.guardrail.prova">Prova</label></h3>
+            <p class="nota-piccola" data-traduci="cruscotto.guardrail.prova_nota"></p>
+            <textarea class="campo normale largo area-guardrail" id="guardrail-prova-testo" rows="3" spellcheck="false" autocomplete="off" data-traduci-attributo="placeholder:cruscotto.guardrail.prova_esempio"></textarea>
+            <div class="azioni-passo sinistra"><button type="button" class="pulsante secondario" id="guardrail-prova" data-traduci="cruscotto.guardrail.prova">Prova</button></div>
+            <div class="anteprima-guardrail" id="guardrail-prova-esito" aria-live="polite" hidden></div>
+
+            <div class="esito-passo" hidden></div>
+            <div class="azioni-passo"><button type="button" class="pulsante" id="applica-guardrail" data-traduci="cruscotto.guardrail.applica">Applica</button></div>
           </div>
         </section>
 

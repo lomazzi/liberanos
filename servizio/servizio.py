@@ -11,6 +11,7 @@ uso: servizio.py --radice DIR --stato DIR --acme DIR --inizio /controllo/
 import argparse
 import hashlib
 import hmac
+import http.client
 import http.server
 import json
 import os
@@ -25,6 +26,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from procedura import ErroreProcedura, Procedura  # noqa: E402
 from cruscotto import AZIONI, Cruscotto  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "guardrail"))
+import anonimizzazione  # noqa: E402
 
 TIPI = {
     ".html": "text/html; charset=utf-8",
@@ -54,7 +57,42 @@ TENTATIVI_TOTALI = 60
 CORPO_MASSIMO = 4096
 CORPO_PROCEDURA = 16384
 CORPO_LOGO = 800_000
+CORPO_ANTEPRIMA = 400_000
 AZIONI_PROCEDURA = ("aspetto", "chiavi", "modelli", "amministratore", "dominio", "installa")
+
+
+class GuardrailLettura:
+    """Le impostazioni del Guardrail che root lascia nello stato (0640, gruppo di lettura): rilette quando cambiano."""
+
+    def __init__(self, cartella_stato):
+        self.percorso = os.path.join(cartella_stato, "guardrail.json")
+        self.firma = None
+        self.valori = None
+        self.serratura = threading.Lock()
+
+    def attuali(self):
+        try:
+            informazioni = os.stat(self.percorso)
+        except OSError:
+            return None
+        firma = (informazioni.st_mtime_ns, informazioni.st_size)
+        with self.serratura:
+            if firma != self.firma:
+                try:
+                    with open(self.percorso, encoding="utf-8") as file:
+                        dati = json.load(file)
+                    chiave = dati.get("chiave_anteprima")
+                    if not isinstance(chiave, str) or len(chiave) < 32:
+                        raise ValueError
+                    firma = dati.get("chiave_firma") if isinstance(dati.get("chiave_firma"), str) else ""
+                    porta = dati.get("porta_chat") if isinstance(dati.get("porta_chat"), int) else 0
+                    self.valori = {"impostazioni": anonimizzazione.normalizza_impostazioni(dati.get("impostazioni")),
+                                   "testi": dati.get("testi") if isinstance(dati.get("testi"), dict) else {}, "chiave": chiave,
+                                   "firma": firma if len(firma) >= 32 else "", "porta_chat": porta if 0 < porta < 65536 else 0}
+                except (OSError, ValueError, AttributeError):
+                    self.valori = None
+                self.firma = firma
+            return self.valori
 
 
 class Custode:
@@ -153,6 +191,7 @@ def crea_gestore(impostazioni, custode, procedura, cifrato, dietro_proxy, crusco
     radice = os.path.realpath(impostazioni.radice)
     stato = os.path.realpath(impostazioni.stato)
     acme = os.path.realpath(impostazioni.acme)
+    guardrail = GuardrailLettura(stato) if cruscotto is not None else None
 
     class Gestore(http.server.BaseHTTPRequestHandler):
         server_version = "Liberanos"
@@ -272,6 +311,9 @@ def crea_gestore(impostazioni, custode, procedura, cifrato, dietro_proxy, crusco
                 return self.cruscotto_leggi(percorso)
             if percorso == "/":
                 return self.invia(302, b"\n", extra={"Location": impostazioni.inizio})
+            if parti and parti[0] == "cruscotto":
+                # indirizzo delle prime versioni: la pagina adesso è /dashboard/
+                return self.invia(301, b"\n", extra={"Location": "/dashboard/" + "/".join(parti[1:])})
             if parti and parti[0] == "stato":
                 if len(parti) == 2 and parti[1] in ("controllo.json", "avanzamento.json", "procedura.json"):
                     return self.invia_file(stato, parti[1:])
@@ -399,9 +441,125 @@ def crea_gestore(impostazioni, custode, procedura, cifrato, dietro_proxy, crusco
             except ErroreProcedura as errore:
                 return self.invia_json(400, {"errore": errore.chiave, "parametri": errore.parametri})
 
+        # ------------------------------------------------ Guardrail: anteprima per la chat, prova per la dashboard
+
+        def leggi_json_limitato(self, limite):
+            if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                return None, 415
+            lunghezza = self.headers.get("Content-Length", "")
+            if not lunghezza.isdigit() or int(lunghezza) > limite:
+                return None, 413
+            try:
+                dati = json.loads(self.rfile.read(int(lunghezza)).decode("utf-8"))
+                if not isinstance(dati, dict):
+                    raise ValueError
+                return dati, 200
+            except (ValueError, UnicodeDecodeError):
+                return None, 400
+
+        def guardrail_anteprima(self):
+            # arriva solo da nginx, dopo che LibreChat ha confermato la sessione: nginx aggiunge la chiave dell'anteprima
+            stato_guardrail = guardrail.attuali() if guardrail is not None else None
+            if stato_guardrail is None:
+                return self.invia_json(503, {"errore": "guardrail"})
+            if not hmac.compare_digest(self.headers.get("X-Liberanos-Guardrail", ""), stato_guardrail["chiave"]):
+                return self.invia_json(403, {"errore": "accesso"})
+            dati, codice = self.leggi_json_limitato(CORPO_ANTEPRIMA)
+            if dati is None or not isinstance(dati.get("testo"), str):
+                return self.invia_json(codice if codice != 200 else 400, {"errore": "formato"})
+            esito, problema = self.anteprima_a_parte(stato_guardrail["impostazioni"], dati["testo"][:CORPO_ANTEPRIMA], False)
+            if problema is not None:
+                return self.invia_json(503, problema)
+            esito.pop("oscurato", None)
+            esito["testi"] = stato_guardrail["testi"]
+            return self.invia_json(200, esito)
+
+        def anteprima_a_parte(self, impostazioni, testo, traccia):
+            # le regole scritte a mano girano in un processo con un tempo massimo, come nel Guardrail
+            esito, problema = anonimizzazione.esegui_a_parte("anteprima", {"impostazioni": impostazioni, "testo": testo,
+                                                                          "traccia": traccia},
+                                                            impostazioni["anonimizzazione"]["tempo_massimo"])
+            if problema is None:
+                return esito, None
+            if problema.startswith("tempo:"):
+                numero = int(problema[6:] or 0)
+                regole = impostazioni["anonimizzazione"]["regole"]
+                nome = regole[numero - 1]["nome"] if 0 < numero <= len(regole) else ""
+                return None, {"errore": "tempo", "regola": nome, "numero": numero}
+            return None, {"errore": "esame"}
+
+        def guardrail_chi(self, stato_guardrail):
+            # chi c'è dall'altra parte: LibreChat stesso conferma il gettone e dice id e ruolo dell'utente
+            autorizzazione = self.headers.get("Authorization", "")
+            if not autorizzazione.startswith("Bearer ") or not stato_guardrail["porta_chat"]:
+                return None
+            try:
+                connessione = http.client.HTTPConnection("127.0.0.1", stato_guardrail["porta_chat"], timeout=5)
+                connessione.request("GET", "/api/user", headers={"Authorization": autorizzazione, "Host": self.host() or "localhost",
+                                                                 "X-Forwarded-Proto": "https"})
+                risposta = connessione.getresponse()
+                dati = json.loads(risposta.read(200_000) or b"{}") if risposta.status == 200 else None
+                connessione.close()
+            except (OSError, ValueError, http.client.HTTPException):
+                return None
+            if not isinstance(dati, dict) or not (dati.get("id") or dati.get("_id")):
+                return None
+            email = dati.get("email") if isinstance(dati.get("email"), str) else ""
+            return {"id": str(dati.get("id") or dati.get("_id")), "admin": dati.get("role") == "ADMIN", "email": email.lower()}
+
+        def guardrail_chat(self, azione):
+            # stato dell'interruttore sotto la chat, e lasciapassare per spegnere l'anonimizzazione di una conversazione
+            stato_guardrail = guardrail.attuali() if guardrail is not None else None
+            if stato_guardrail is None:
+                return self.invia_json(503, {"errore": "guardrail"})
+            if not hmac.compare_digest(self.headers.get("X-Liberanos-Guardrail", ""), stato_guardrail["chiave"]):
+                return self.invia_json(403, {"errore": "accesso"})
+            dati, codice = self.leggi_json_limitato(1024)
+            if dati is None:
+                return self.invia_json(codice if codice != 200 else 400, {"errore": "formato"})
+            impostazioni = stato_guardrail["impostazioni"]
+            anon = impostazioni["anonimizzazione"]
+            attiva = impostazioni["attivo"] and anon["attiva"]
+            utente = self.guardrail_chi(stato_guardrail)
+            if utente is None:
+                return self.invia_json(401, {"errore": "sessione"})
+            # chi può spegnere: tutti, solo gli amministratori, oppure gli amministratori e gli account scelti nella dashboard
+            permesso = attiva and bool(stato_guardrail["firma"]) and (
+                anon["disattivabile"] == "tutti"
+                or (anon["disattivabile"] in ("amministratori", "account") and utente["admin"])
+                or (anon["disattivabile"] == "account" and bool(utente["email"]) and utente["email"] in anon["account_interruttore"]))
+            if azione == "stato":
+                return self.invia_json(200, {"attiva": attiva, "disattivabile": permesso, "approvazione": anon["approvazione"],
+                                             "testi": stato_guardrail["testi"]})
+            if not permesso:
+                return self.invia_json(403, {"errore": "permesso"})
+            return self.invia_json(200, {"segno": anonimizzazione.crea_lasciapassare(stato_guardrail["firma"], utente["id"]),
+                                         "durata": anonimizzazione.DURATA_LASCIAPASSARE})
+
+        def guardrail_prova(self):
+            # la prova della dashboard usa le impostazioni del modulo, anche non ancora salvate
+            if cruscotto is None:
+                return self.invia(404, b"\n")
+            if not custode.valida(self.sessione()):
+                return self.invia_json(401, {"errore": "accesso"})
+            dati, codice = self.leggi_json_limitato(CORPO_ANTEPRIMA)
+            if dati is None or not isinstance(dati.get("testo"), str):
+                return self.invia_json(codice if codice != 200 else 400, {"errore": "formato"})
+            impostazioni = anonimizzazione.normalizza_impostazioni(dati.get("impostazioni"))
+            esito, problema = self.anteprima_a_parte(impostazioni, dati["testo"][:CORPO_ANTEPRIMA], True)
+            return self.invia_json(200, problema if problema is not None else esito)
+
         def do_POST(self):
             percorso = self.path.split("?", 1)[0]
+            if percorso == "/api/guardrail/anteprima":
+                return self.guardrail_anteprima()
+            if percorso in ("/api/guardrail/stato", "/api/guardrail/lasciapassare"):
+                return self.guardrail_chat(percorso.rsplit("/", 1)[1])
             azione = percorso[len("/api/procedura/"):] if percorso.startswith("/api/procedura/") else ""
+            if percorso == "/api/cruscotto/guardrail/prova":
+                if not self.stessa_origine():
+                    return self.invia_json(403, {"errore": "origine"})
+                return self.guardrail_prova()
             if percorso not in ("/api/accesso", "/api/esci", "/api/cruscotto/azione") and azione not in AZIONI_PROCEDURA:
                 return self.invia(404, b"\n")
             if not self.stessa_origine():

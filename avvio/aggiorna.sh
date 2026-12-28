@@ -124,7 +124,7 @@ assembla_web() {
     local PACCO="$1" DESTINAZIONE="$1/web" CARTELLA_PAGINA
     rm -rf -- "$DESTINAZIONE"
     install -d -m 0755 "$DESTINAZIONE" "$DESTINAZIONE/lingue/bandiere"
-    for CARTELLA_PAGINA in comune controllo benvenuto accesso procedura cruscotto; do
+    for CARTELLA_PAGINA in comune controllo benvenuto accesso procedura dashboard; do
         [ -d "$PACCO/pagina/$CARTELLA_PAGINA" ] && cp -R -- "$PACCO/pagina/$CARTELLA_PAGINA" "$DESTINAZIONE/"
     done
     cp -- "$PACCO"/lingue/*.json "$DESTINAZIONE/lingue/"

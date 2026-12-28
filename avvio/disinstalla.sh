@@ -117,6 +117,13 @@ annulla_voce() {
             fi ;;
         gruppo)
             [ "$OGGETTO" = "liberanos-copie" ] && groupdel liberanos-copie 2>/dev/null && dice disinstalla.rimosso "oggetto=$OGGETTO" ;;
+        utente)
+            # l'utente del Guardrail (con il suo gruppo): solo lui, mai un altro nome
+            if [ "$OGGETTO" = "liberanos-guardrail" ] && getent passwd liberanos-guardrail >/dev/null 2>&1; then
+                userdel liberanos-guardrail 2>/dev/null
+                getent group liberanos-guardrail >/dev/null 2>&1 && groupdel liberanos-guardrail 2>/dev/null
+                dice disinstalla.rimosso "oggetto=$OGGETTO"
+            fi ;;
         pacchetto)
             [[ " ${PACCHETTI[*]} " == *" $OGGETTO "* ]] || PACCHETTI+=("$OGGETTO") ;;
         certificato)

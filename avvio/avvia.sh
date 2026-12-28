@@ -96,7 +96,7 @@ assembla_web() {
     rm -rf -- "$DESTINAZIONE"
     install -d -m 0755 "$DESTINAZIONE" "$DESTINAZIONE/lingue/bandiere"
     cp -R -- "$RADICE_PACCHETTO/pagina/comune" "$RADICE_PACCHETTO/pagina/controllo" "$RADICE_PACCHETTO/pagina/benvenuto" \
-        "$RADICE_PACCHETTO/pagina/accesso" "$RADICE_PACCHETTO/pagina/procedura" "$RADICE_PACCHETTO/pagina/cruscotto" "$DESTINAZIONE/"
+        "$RADICE_PACCHETTO/pagina/accesso" "$RADICE_PACCHETTO/pagina/procedura" "$RADICE_PACCHETTO/pagina/dashboard" "$DESTINAZIONE/"
     cp -- "$RADICE_PACCHETTO"/lingue/*.json "$DESTINAZIONE/lingue/"
     [ -d "$RADICE_PACCHETTO/lingue/bandiere" ] && find "$RADICE_PACCHETTO/lingue/bandiere" -maxdepth 1 -type f -name '*.svg' -exec cp -- {} "$DESTINAZIONE/lingue/bandiere/" \;
     chmod -R a+rX "$DESTINAZIONE"

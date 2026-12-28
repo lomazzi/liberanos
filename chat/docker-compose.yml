@@ -1,8 +1,9 @@
 # Liberanos - realizzata da Lomazzi Federico 12/2026
 # Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
 #
-# La chat: LibreChat e MongoDB; con il profilo "codice" anche l'esecuzione del codice in NsJail.
+# La chat: LibreChat, MongoDB e il Guardrail; con il profilo "codice" anche l'esecuzione del codice in NsJail.
 # Le porte restano su 127.0.0.1: verso Internet risponde solo nginx.
+# Il Guardrail non ha porte verso l'esterno: LibreChat e il RAG lo raggiungono sulla rete interna (guardrail:8090).
 
 name: liberanos
 
@@ -30,6 +31,8 @@ services:
     user: "1000:1000"
     depends_on:
       mongodb:
+        condition: service_healthy
+      guardrail:
         condition: service_healthy
     networks: [default, codice]
     ports:
@@ -62,6 +65,52 @@ services:
       timeout: 5s
       retries: 5
       start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  guardrail:
+    # stessa immagine di LibreChat (contiene Python 3): nessun download in più, il codice è quello di Liberanos
+    container_name: liberanos-guardrail
+    image: registry.librechat.ai/librechat-ai/librechat:v0.8.9
+    restart: unless-stopped
+    user: "${LIBERANOS_UTENTE_GUARDRAIL:-65534:65534}"
+    entrypoint: ["python3", "-I", "/guardrail/guardrail.py"]
+    command: []
+    working_dir: /guardrail
+    networks: [default]
+    environment:
+      - LIBERANOS_GUARDRAIL_IMPOSTAZIONI=/guardrail/impostazioni.json
+      - LIBERANOS_GUARDRAIL_DATI=/dati
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - LD_PRELOAD=
+    volumes:
+      - type: bind
+        source: ./guardrail
+        target: /guardrail
+        read_only: true
+      - ./dati/guardrail:/dati
+      - type: bind
+        source: /etc/localtime
+        target: /etc/localtime
+        read_only: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m
+    cap_drop: [ALL]
+    mem_limit: 384m
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-I", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/salute', timeout=4).status == 200 else 1)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 10s
     logging:
       driver: json-file
       options:

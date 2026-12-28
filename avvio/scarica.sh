@@ -10,7 +10,7 @@ set -euo pipefail
 export LC_ALL=C
 
 REPOSITORY="lomazzi/liberanos"
-VERSIONE="0.3.5"
+VERSIONE="0.4.0"
 ORIGINE="${LIBERANOS_ORIGINE:-https://github.com/$REPOSITORY/releases/download/v$VERSIONE}"
 CARTELLA="/run/liberanos"
 

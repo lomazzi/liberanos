@@ -61,7 +61,9 @@ richiedi_certificato() {
     annota "richiesta certificato $TIPO $VALORE"
     LIMITE_CERTIFICATO=""
     local REGISTRO_CERTBOT="$CARTELLA_LAVORO/certbot.log" INIZIO
-    INIZIO=$(( $(wc -l < "$REGISTRO_CERTBOT" 2>/dev/null || echo 0) + 1 ))
+    # al primo certificato il registro non c'è ancora: si parte dalla riga 1, senza messaggi di errore sul terminale
+    INIZIO=1
+    [ -f "$REGISTRO_CERTBOT" ] && INIZIO=$(( $(wc -l < "$REGISTRO_CERTBOT") + 1 ))
     if ! "$CERTBOT" certonly --non-interactive --agree-tos --register-unsafely-without-email \
         --webroot --webroot-path "$CARTELLA_ACME" --cert-name "$NOME" "${OPZIONI[@]}" \
         --config-dir "$CONFIG_CERTBOT" --work-dir "$CARTELLA_DATI/letsencrypt" --logs-dir "$CARTELLA_REGISTRI/letsencrypt" \

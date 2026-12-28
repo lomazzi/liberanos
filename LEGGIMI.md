@@ -1,12 +1,12 @@
 <p align="center"><img src="pagina/comune/logo-liberanos.png" width="360" alt="Liberanos - absolutely yours AI"></p>
 
-# Liberanos 0.3.5
+# Liberanos 0.3.6
 
 Liberanos porta una chat ISIDORO su un server di chi la vuole, senza che debba sapere cosa sia un server. Realizzata da Lomazzi Federico.
 
-Questa versione fa tutto il percorso: controlla il server, mette in piedi una pagina protetta in https con codice di accesso, raccoglie nel browser nome, logo, chiavi, modelli, amministratore e dominio, poi installa la chat (LibreChat, MongoDB e, nella versione completa, l'esecuzione del codice per l'amministratore). Alla fine la chat è su `https://IP/` (o sul dominio) e su `/cruscotto/` resta il Cruscotto, da cui si governa tutto il resto senza terminale.
+Questa versione fa tutto il percorso: controlla il server, mette in piedi una pagina protetta in https con codice di accesso, raccoglie nel browser nome, logo, chiavi, modelli, amministratore e dominio, poi installa la chat (LibreChat, MongoDB e, nella versione completa, l'esecuzione del codice per l'amministratore). Alla fine la chat è su `https://IP/` (o sul dominio) e su `/dashboard/` resta la Dashboard, da cui si governa tutto il resto senza terminale.
 
-## Il Cruscotto
+## La Dashboard
 
 Stesso accesso con codice della procedura. Dieci sezioni:
 
@@ -16,14 +16,14 @@ Stesso accesso con codice della procedura. Dieci sezioni:
 - **Chiavi dei servizi**: OpenRouter e Tavily; la chiave nuova si prova prima di sostituire quella in uso.
 - **Potenziamenti** e matrice account × potenziamenti (vedi sotto).
 - **Account**: creare, cambiare password, nominare o togliere amministratori, eliminare. L'ultimo amministratore non si può togliere.
-- **Copie di sicurezza**: una ogni notte (03:41, se ne tengono 7), più quelle a mano (fino a 10). Contengono conversazioni e account (MongoDB), gli indici dei documenti (pgvector), file caricati, configurazione e chiavi. Si scaricano dal Cruscotto; il ripristino si fa dal terminale, di proposito.
+- **Copie di sicurezza**: una ogni notte (03:41, se ne tengono 7), più quelle a mano (fino a 10). Contengono conversazioni e account (MongoDB), gli indici dei documenti (pgvector), file caricati, configurazione e chiavi. Si scaricano dalla Dashboard; il ripristino si fa dal terminale, di proposito.
 - **Aggiornamenti**: solo rilasci firmati con la stessa chiave della prima installazione; la versione precedente resta sul server.
 - **Rapporto diagnostico**: un file di testo da mandare a chi aiuta, con chiavi, password ed email mascherate.
 - **Disinstalla**: con la parola da scrivere (DISINSTALLA, UNINSTALL, DESINSTALLER, DEINSTALLIEREN).
 
-Il Cruscotto non tocca niente da sé: come la procedura, lascia una richiesta nella sua cartella. systemd la vede (`liberanos-azioni.path`) e `avvio/azioni.sh` la esegue come root, dopo averla ricontrollata, un passo alla volta e con le stesse barre dell'installazione. Installazione e Cruscotto non lavorano mai insieme sulla chat: si aspettano a vicenda.
+La Dashboard non tocca niente da sé: come la procedura, lascia una richiesta nella sua cartella. systemd la vede (`liberanos-azioni.path`) e `avvio/azioni.sh` la esegue come root, dopo averla ricontrollata, un passo alla volta e con le stesse barre dell'installazione. Installazione e Dashboard non lavorano mai insieme sulla chat: si aspettano a vicenda.
 
-Il Cruscotto non sta in un container: è un servizio systemd con utente dinamico, sistema in sola lettura e nessun privilegio. Un container non lo renderebbe più chiuso di così, e gli servirebbe comunque una strada verso root per cambiare la chat.
+La Dashboard non sta in un container: è un servizio systemd con utente dinamico, sistema in sola lettura e nessun privilegio. Un container non lo renderebbe più chiuso di così, e gli servirebbe comunque una strada verso root per cambiare la chat.
 
 ## Potenziamenti
 
@@ -39,6 +39,21 @@ Facoltativi, ognuno con la sua chiave e a spese di chi li accende. L'amministrat
 | Calcoli | Wolfram\|Alpha, con l'assistente pronto «Calcoli» | sì |
 
 Ogni combinazione della matrice diventa un ruolo di LibreChat (`LIBERANOS_` più cinque cifre: ricerca, documenti, personalità, immagini, calcoli); gli assistenti pronti si condividono solo con i ruoli che li hanno. La colonna «personalità» decide chi può crearne di proprie: chi può crearle può anche metterci gli strumenti immagini e calcoli, quindi per limitarli davvero va tolta anche quella.
+
+## Guardrail
+
+Un container suo (`liberanos-guardrail`, stessa immagine di LibreChat, codice in `chat/guardrail/`) sulla rete interna, senza porte verso l'esterno. LibreChat lo usa come indirizzo di OpenRouter (`http://guardrail:8090/api/v1`, con `customParams.defaultParamsEndpoint: openrouter` perché LibreChat riconosce OpenRouter dall'indirizzo); il RAG lo usa per gli indici dei documenti (`/api/v1` verso OpenRouter, `/openai/v1` verso OpenAI).
+
+La sezione Anonimizzazione sostituisce i dati sensibili con segnaposto (`[IBAN_1]`, `[PASSWORD_1]`, `[RISERVATO_1]`…) prima che la richiesta parta e rimette i valori veri nella risposta, anche quando arriva a pezzi (SSE). Il riconoscimento è in `guardrail/anonimizzazione.py`, senza librerie esterne: schemi più controlli (mod 97, Luhn, carattere del codice fiscale, cifra e ufficio della partita IVA). Gli argomenti degli strumenti ricevono i valori veri solo per gli strumenti nell'elenco della dashboard.
+
+- Impostazioni di root: `/etc/liberanos/guardrail.json`. Da qui `cruscotto.py guardrail` scrive le due copie: `chat/guardrail/impostazioni.json` (0640, gruppo `liberanos-guardrail`, letta dal container) e `stato/guardrail.json` (0640, gruppo `liberanos-copie`, letta dal servizio per l'anteprima). Il container rilegge il file quando cambia: niente riavvii.
+- Contatori: `chat/dati/guardrail/contatori.json`, solo numeri per giorno. Nel registro del container (`docker logs liberanos-guardrail`) solo percorso, esito e quanti segnaposto, mai i valori.
+- Senza impostazioni valide risponde 503 a tutto: la chat si ferma, i dati non escono.
+- Regole: `impostazioni.anonimizzazione.regole`, in ordine. Per ogni tratto decide la prima regola che lo prende (`Motore.trova`); `lascia` protegge il tratto dalle regole sotto, `conta` lo lascia com'è e lo conta, `ferma` ferma il messaggio se il dato è nell'ultimo messaggio dell'utente e altrove lo oscura. Le regole pronte sono in `regole_profilo()` (profili `generale`, `logistica`, `studio`); le impostazioni della prima 0.4.0 (categorie, Zone Rosse, codici liberi…) diventano regole equivalenti in `migra_versione_1()`.
+- Processo a parte: il Guardrail non esegue le regole nel suo processo. `esegui_a_parte()` lancia `anonimizzazione.py --esamina` (o `--anteprima`, `--verifica`) con JSON su stdin e un tempo massimo; il processo scrive su stderr il numero della regola scritta a mano su cui sta lavorando, così allo scadere si sa quale si è incastrata. Al massimo tre esami insieme (`LIBERANOS_GUARDRAIL_ESAMI`). Al salvataggio root lancia `--verifica`: resistenza delle espressioni su testi costruiti apposta, poi gli esempi di ogni regola.
+- Interruttore nella chat: `/liberanos/guardrail/stato` e `/liberanos/guardrail/lasciapassare` (stessa protezione dell'anteprima). Il servizio chiama `/api/user` di LibreChat con il gettone dell'utente per sapere id, ruolo ed email (per «amministratori e account scelti»), e firma il lasciapassare con `chiave_firma` (HMAC-SHA256, 15 minuti). Il lasciapassare è codificato in caratteri invisibili (U+2063 … U+2064) in fondo al messaggio; il Guardrail lo legge solo nell'ultimo messaggio dell'utente e lo toglie da tutti i testi.
+- Approvazione: nginx aggiunge `/liberanos/guardrail/approvazione.js` alla pagina della chat. Lo script ferma l'invio del modulo, chiede l'anteprima a `/liberanos/guardrail/anteprima` con il gettone di sessione della chat; nginx lo fa verificare a LibreChat (`auth_request` su `/api/user`) e aggiunge la chiave che il servizio si aspetta.
+- Prove: `python3 strumenti/prove_guardrail.py`.
 
 ## Come lavora l'installazione
 
@@ -77,23 +92,23 @@ Lo zip va appoggiato in `/root` di un VPS di prova (Ubuntu 24.04 o 26.04, Debian
 **Server con la 0.3.1 già installata** (aggiornamento, conserva chat, account e chiavi):
 
 ```
-cd /root && unzip -o liberanos-0.3.5.zip
-bash /root/liberanos-0.3.5/avvio/aggiorna.sh --applica --da /root/liberanos-0.3.5
-cat /opt/liberanos/attuale/VERSIONE                                   # atteso: 0.3.5
+cd /root && unzip -o liberanos-0.3.6.zip
+bash /root/liberanos-0.3.6/avvio/aggiorna.sh --applica --da /root/liberanos-0.3.6
+cat /opt/liberanos/attuale/VERSIONE                                   # atteso: 0.3.6
 systemctl list-units 'liberanos-*' --no-pager
 ```
 
 **Server nuovo**, solo controllo, senza modificare nulla:
 
 ```
-cd /root && unzip -o liberanos-0.3.5.zip
-bash /root/liberanos-0.3.5/avvio/avvia.sh --solo-controllo
+cd /root && unzip -o liberanos-0.3.6.zip
+bash /root/liberanos-0.3.6/avvio/avvia.sh --solo-controllo
 ```
 
 Percorso completo su un VPS **vuoto** (prende le porte 80 e 443):
 
 ```
-bash /root/liberanos-0.3.5/avvio/avvia.sh
+bash /root/liberanos-0.3.6/avvio/avvia.sh
 ```
 
 Poi nel browser `https://IP/benvenuto/`, codice di accesso, i passi da 3 a 8 e «Installa la chat». Controlli dal terminale, durante e dopo:
@@ -119,7 +134,7 @@ ls -l /var/lib/liberanos/salvataggi/
 bash /opt/liberanos/attuale/avvio/ripristina.sh /var/lib/liberanos/salvataggi/liberanos-copia-AAAAMMGG-HHMMSS.tar.gz
 ```
 
-Per tornare indietro (anche dal Cruscotto, sezione Disinstalla):
+Per tornare indietro (anche dalla Dashboard, sezione Disinstalla):
 
 ```
 bash /opt/liberanos/attuale/avvio/disinstalla.sh
@@ -129,8 +144,8 @@ ls -d /opt/liberanos /var/lib/liberanos /etc/liberanos 2>&1 | grep -c 'No such' 
 Simulare un guasto del controllo, per vedere come viene segnalato:
 
 ```
-LIBERANOS_PROVA_GUASTO=errore:6 bash /root/liberanos-0.3.5/avvio/avvia.sh --solo-controllo
-LIBERANOS_PROVA_GUASTO=fermo:9 LIBERANOS_LIMITE_FERMO=30 bash /root/liberanos-0.3.5/avvio/avvia.sh --solo-controllo
+LIBERANOS_PROVA_GUASTO=errore:6 bash /root/liberanos-0.3.6/avvio/avvia.sh --solo-controllo
+LIBERANOS_PROVA_GUASTO=fermo:9 LIBERANOS_LIMITE_FERMO=30 bash /root/liberanos-0.3.6/avvio/avvia.sh --solo-controllo
 ```
 
 ## Pubblicare un rilascio firmato
@@ -177,19 +192,22 @@ Il file `.gitattributes` tiene tutti i file di testo con fine riga LF anche su W
 ```
 avvio/          avvia.sh (partenza), scarica.sh (download firmato), disinstalla.sh,
                 installa_chat.sh (installazione della chat), componi.py (file della chat),
-                azioni.sh e cruscotto.py (richieste del Cruscotto, lato root),
+                azioni.sh e cruscotto.py (richieste della Dashboard, lato root),
                 copia_sicurezza.sh, ripristina.sh, aggiorna.sh, diagnosi.sh,
                 comune.sh, sorveglia.sh, certificato.sh, nginx.sh, consenso.sh, servizio.sh,
                 dopo_rinnovo.sh, aiuti.py
 controllo/      controllo.sh: le 13 verifiche, senza toccare nulla
 servizio/       servizio.py: pagine, verifiche Let's Encrypt, accesso con codice;
                 procedura.py: i passi della procedura guidata e il ricontrollo lato root;
-                cruscotto.py: coda delle richieste e download per il Cruscotto
+                cruscotto.py: coda delle richieste e download per la Dashboard
 chat/           docker-compose.yml della chat, file della sandbox del codice
-pagina/         comune (tema, logo, lingue, bandiere), controllo, benvenuto, accesso, procedura, cruscotto, riga
+guardrail/      guardrail.py (il servizio tra chat e fornitori), anonimizzazione.py (riconoscimento
+                e segnaposto), approvazione.js (finestra prima dell'invio, nella chat)
+pagina/         comune (tema, logo, lingue, bandiere), controllo, benvenuto, accesso, procedura, dashboard, riga
 cartella-web/   liberanos-installa (pagina PHP per l'installazione da FTP)
 lingue/         it (riferimento), en, fr, de; istruzioni in lingue/LEGGIMI.md
-strumenti/      genera_chiavi.sh, crea_rilascio.sh (Linux/Mac), pubblica.ps1 (Windows)
+strumenti/      genera_chiavi.sh, crea_rilascio.sh (Linux/Mac), pubblica.ps1 (Windows),
+                prove_guardrail.py
 docs/           la pagina pubblica della riga di avvio, generata a ogni rilascio per GitHub Pages
 ```
 

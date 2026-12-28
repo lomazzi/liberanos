@@ -7,6 +7,7 @@ uso: cruscotto.py prendi CARTELLA_RICHIESTE DESTINAZIONE      (la richiesta più
      cruscotto.py account FILE_RICHIESTA                       (stampa i campi già controllati, una riga per campo)
      cruscotto.py sincronizza [ruoli]                          (ruoli per combinazione di potenziamenti, account, assistenti)
      cruscotto.py stato                                        (scrive stato/cruscotto.json)
+     cruscotto.py guardrail                                    (impostazioni del Guardrail: file per il container e per l'anteprima)
 """
 
 import base64
@@ -15,6 +16,7 @@ import hmac
 import json
 import os
 import re
+import secrets
 import stat
 import subprocess
 import sys
@@ -26,6 +28,8 @@ import urllib.request
 PACCHETTO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(PACCHETTO, "servizio"))
 from procedura import ErroreProcedura, Procedura  # noqa: E402
+sys.path.insert(0, os.path.join(PACCHETTO, "guardrail"))
+import anonimizzazione  # noqa: E402
 
 CHAT = "/opt/liberanos/chat"
 CONFIG = "/etc/liberanos"
@@ -35,6 +39,16 @@ FILE_CHAT = os.path.join(CONFIG, "chat.conf")
 STATO = "/var/lib/liberanos/stato"
 COPIE = "/var/lib/liberanos/salvataggi"
 GRUPPO_LETTURA = "liberanos-copie"
+FILE_GUARDRAIL = os.path.join(CONFIG, "guardrail.json")
+CARTELLA_GUARDRAIL = os.path.join(CHAT, "guardrail")
+CONTATORI_GUARDRAIL = os.path.join(CHAT, "dati", "guardrail", "contatori.json")
+UTENTE_GUARDRAIL = "liberanos-guardrail"
+TESTI_GUARDRAIL_SERVIZIO = ("blocco", "non_leggibile", "nota_modello", "percorso", "tempo", "troppi", "esame")
+# secondi per la prova delle regole al salvataggio: resistenza delle espressioni scritte a mano ed esempi
+TEMPO_VERIFICA_GUARDRAIL = 60
+TESTI_GUARDRAIL_APPROVAZIONE = ("titolo", "coperto", "bloccato", "nessuno", "spiegazione", "spiegazione_blocco", "invia",
+                                "annulla", "torna", "non_disponibile", "interruttore_acceso", "interruttore_spento",
+                                "interruttore_aiuto", "spegni_titolo", "spegni_testo", "spegni", "rinuncia", "lasciapassare_negato")
 POTENZIAMENTI = ("ricerca", "ocr", "voce", "immagini", "wolfram", "documenti")
 PER_ACCOUNT = ("ricerca", "documenti", "personalita", "immagini", "wolfram")
 FORNITORI_IMMAGINI = ("openai", "gemini", "flux")
@@ -323,11 +337,139 @@ def applica_potenziamenti(dati):
     scrivi_json(FILE_POTENZIAMENTI, nuovi)
 
 
+def nomi_regole():
+    # i nomi delle regole pronte nella lingua della chat: le regole sono dati, una volta salvate restano come sono
+    t = testi_lingua()
+    nomi = {}
+    for profilo in anonimizzazione.PROFILI:
+        for voce in anonimizzazione.regole_profilo(profilo):
+            chiave = f"guardrail.regola.{voce['id']}"
+            if t(chiave) != chiave:
+                nomi[voce["id"]] = t(chiave)
+    return nomi
+
+
+def leggi_guardrail():
+    # il file di root: impostazioni e chiave dell'anteprima; se manca si parte da quelle di serie con una chiave nuova
+    dati = leggi_json(FILE_GUARDRAIL)
+    chiave = dati.get("chiave_anteprima") if isinstance(dati.get("chiave_anteprima"), str) else ""
+    if not re.fullmatch(r"[a-f0-9]{48}", chiave):
+        chiave = secrets.token_hex(24)
+    # la chiave che firma i lasciapassare della chat: la conoscono solo il servizio (per crearli) e il Guardrail (per leggerli)
+    firma = dati.get("chiave_firma") if isinstance(dati.get("chiave_firma"), str) else ""
+    if not re.fullmatch(r"[a-f0-9]{64}", firma):
+        firma = secrets.token_hex(32)
+    salvate = dati.get("impostazioni")
+    if isinstance(salvate, dict):
+        impostazioni = anonimizzazione.normalizza_impostazioni(salvate)
+    else:
+        impostazioni = anonimizzazione.impostazioni_predefinite(nomi=nomi_regole())
+    return {"impostazioni": impostazioni, "chiave_anteprima": chiave, "chiave_firma": firma}
+
+
+def rifiuto_regola(errore):
+    # "regola:Nome:campo" dalla normalizzazione: il messaggio nomina la regola e il campo da correggere
+    parti = str(errore).split(":")
+    if parti[0] == "regola" and len(parti) >= 3:
+        t = testi_lingua()
+        chiave = f"cruscotto.guardrail.problema.{parti[-1]}"
+        spiegazione = t(chiave)
+        return Rifiuto("cruscotto.errore.guardrail_campo", regola=":".join(parti[1:-1]),
+                       campo=parti[-1] if spiegazione == chiave else spiegazione)
+    return Rifiuto("cruscotto.errore.guardrail", campo=str(errore))
+
+
+def verifica_regole(impostazioni):
+    """Prima di salvare: ogni espressione scritta a mano messa alla prova in un processo a parte, poi gli esempi di ogni regola."""
+    esito, problema = anonimizzazione.esegui_a_parte("verifica", {"impostazioni": impostazioni}, TEMPO_VERIFICA_GUARDRAIL)
+    regole = impostazioni["anonimizzazione"]["regole"]
+    if problema is not None:
+        if problema.startswith("tempo:"):
+            numero = int(problema[6:] or 0)
+            nome = regole[numero - 1]["nome"] if 0 < numero <= len(regole) else "?"
+            raise Rifiuto("cruscotto.errore.guardrail_lenta", regola=nome)
+        raise Rifiuto("cruscotto.errore.guardrail", campo="verifica")
+    for voce in esito.get("problemi") or []:
+        if voce.get("problema") == "lenta":
+            raise Rifiuto("cruscotto.errore.guardrail_lenta", regola=voce.get("regola", "?"))
+        if voce.get("atteso") == "si":
+            raise Rifiuto("cruscotto.errore.guardrail_esempio_si", regola=voce.get("regola", "?"), esempio=voce.get("esempio", ""),
+                          altra=voce.get("deciso_da") or "-")
+        raise Rifiuto("cruscotto.errore.guardrail_esempio_no", regola=voce.get("regola", "?"), esempio=voce.get("esempio", ""),
+                      preso=voce.get("preso", ""))
+
+
+def applica_guardrail(dati):
+    try:
+        impostazioni = anonimizzazione.normalizza_impostazioni(dati.get("impostazioni"), severo=True)
+    except ValueError as errore:
+        raise rifiuto_regola(errore) from None
+    verifica_regole(impostazioni)
+    attuale = leggi_guardrail()
+    attuale["impostazioni"] = impostazioni
+    scrivi_json(FILE_GUARDRAIL, attuale)
+    scrivi_file_guardrail(attuale)
+
+
+def gid_di(nome):
+    try:
+        import grp
+        return grp.getgrnam(nome).gr_gid
+    except (KeyError, ImportError):
+        return None
+
+
+def scrivi_file_guardrail(attuale):
+    # due copie derivate: quella del container (testi per gli errori) e quella dell'anteprima (testi della finestra)
+    t = testi_lingua()
+    servizio = {nome: t(f"guardrail.servizio.{nome}") for nome in TESTI_GUARDRAIL_SERVIZIO}
+    approvazione = {nome: t(f"guardrail.approvazione.{nome}") for nome in TESTI_GUARDRAIL_APPROVAZIONE}
+    if os.path.isdir(CARTELLA_GUARDRAIL):
+        gruppo = gid_di(UTENTE_GUARDRAIL)
+        scrivi_json(os.path.join(CARTELLA_GUARDRAIL, "impostazioni.json"),
+                    {"impostazioni": attuale["impostazioni"], "testi": servizio, "chiave_firma": attuale["chiave_firma"]},
+                    0o640 if gruppo is not None else 0o644, gruppo)
+    os.makedirs(STATO, exist_ok=True)
+    try:
+        porta = porta_chat()
+    except OSError:
+        porta = 0
+    scrivi_json(os.path.join(STATO, "guardrail.json"),
+                {"impostazioni": attuale["impostazioni"], "testi": approvazione, "chiave_anteprima": attuale["chiave_anteprima"],
+                 "chiave_firma": attuale["chiave_firma"], "porta_chat": porta},
+                0o640, gid_lettura())
+
+
+def comando_guardrail():
+    attuale = leggi_guardrail()
+    salvato = leggi_json(FILE_GUARDRAIL)
+    if salvato.get("chiave_anteprima") != attuale["chiave_anteprima"] or salvato.get("chiave_firma") != attuale["chiave_firma"]:
+        scrivi_json(FILE_GUARDRAIL, attuale)
+    scrivi_file_guardrail(attuale)
+    print(attuale["chiave_anteprima"])
+    return 0
+
+
+def contatori_guardrail():
+    # gli ultimi sette giorni, sommati per voce: la panoramica non ha bisogno di altro
+    dati = leggi_json(CONTATORI_GUARDRAIL)
+    giorni = dati.get("giorni") if isinstance(dati.get("giorni"), dict) else {}
+    ultimi = sorted(giorni)[-7:]
+    oggi = time.strftime("%Y-%m-%d")
+    somma = {}
+    for giorno in ultimi:
+        for nome, numero in (giorni.get(giorno) or {}).items():
+            if isinstance(numero, int):
+                somma[nome] = somma.get(nome, 0) + numero
+    return {"oggi": {k: v for k, v in (giorni.get(oggi) or {}).items() if isinstance(v, int)}, "settimana": somma,
+            "aggiornato": dati.get("aggiornato", 0)}
+
+
 def comando_applica(percorso):
     try:
         azione, dati = leggi_richiesta(percorso)
         esegui = {"aspetto": applica_aspetto, "stile": applica_stile, "modelli": applica_modelli,
-                  "chiavi": applica_chiavi, "potenziamenti": applica_potenziamenti}.get(azione)
+                  "chiavi": applica_chiavi, "potenziamenti": applica_potenziamenti, "guardrail": applica_guardrail}.get(azione)
         if esegui is None:
             raise Rifiuto("cruscotto.errore.richiesta")
         esegui(dati)
@@ -651,6 +793,13 @@ def comando_stato():
         "aggiornamento": aggiornamento,
         "assistenti": {n: bool(v.get("_id")) for n, v in (potenziamenti.get("assistenti") or {}).items()},
         "diagnosi": int(os.path.getmtime(os.path.join(STATO, "diagnosi.txt"))) if os.path.isfile(os.path.join(STATO, "diagnosi.txt")) else 0,
+        "guardrail": {"impostazioni": leggi_guardrail()["impostazioni"], "contatori": contatori_guardrail(),
+                      "rilevatori": list(anonimizzazione.RILEVATORI) + ["codice"], "strumenti": list(anonimizzazione.STRUMENTI_NOTI),
+                      "controlli": list(anonimizzazione.CONTROLLI), "dove": list(anonimizzazione.DOVE),
+                      "azioni": list(anonimizzazione.AZIONI_REGOLA), "tipi": list(anonimizzazione.TIPI_RICERCA),
+                      "profili": {nome: anonimizzazione.regole_profilo(nome, nomi_regole()) for nome in anonimizzazione.PROFILI},
+                      "parole_annuncio": {k: list(v) for k, v in anonimizzazione.PAROLE_ANNUNCIO.items()},
+                      "parole_codice": list(anonimizzazione.PAROLE_CODICE)},
     }
     os.makedirs(STATO, exist_ok=True)
     scrivi_json(os.path.join(STATO, "cruscotto.json"), stato, 0o640, gid_lettura())
@@ -659,7 +808,8 @@ def comando_stato():
 
 def principale():
     comandi = {"prendi": (comando_prendi, 2, 2), "applica": (comando_applica, 1, 1), "account": (comando_account, 1, 1),
-               "sincronizza": (comando_sincronizza, 0, 1), "stato": (comando_stato, 0, 0)}
+               "sincronizza": (comando_sincronizza, 0, 1), "stato": (comando_stato, 0, 0),
+               "guardrail": (comando_guardrail, 0, 0)}
     if len(sys.argv) < 2 or sys.argv[1] not in comandi or not comandi[sys.argv[1]][1] <= len(sys.argv) - 2 <= comandi[sys.argv[1]][2]:
         sys.stderr.write(__doc__)
         return 2

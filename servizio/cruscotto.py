@@ -11,7 +11,7 @@ import time
 
 AZIONI = {
     "aspetto": 800_000, "stile": 16_384, "modelli": 65_536, "chiavi": 4_096, "potenziamenti": 65_536,
-    "account_nuovo": 4_096, "account_password": 4_096, "account_elimina": 1_024, "account_admin": 1_024,
+    "guardrail": 1_000_000, "account_nuovo": 4_096, "account_password": 4_096, "account_elimina": 1_024, "account_admin": 1_024,
     "copia": 256, "copia_elimina": 1_024, "aggiorna_controlla": 256, "aggiorna": 256, "diagnosi": 256,
     "disinstalla": 1_024, "stato": 256,
 }

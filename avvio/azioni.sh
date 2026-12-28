@@ -116,6 +116,8 @@ verifica_richiesta() {
 
 ricomponi() {
     # i file della chat dai dati aggiornati; le chiavi passate per la verifica escono subito dalla copia di root
+    install -m 0644 "$RADICE_PACCHETTO/chat/docker-compose.yml" "$CARTELLA_CHAT/docker-compose.yml"
+    prepara_guardrail || { fallisce installa.errore.guardrail "registro=$REGISTRO_INSTALLAZIONE"; return 1; }
     if ! ICONA_CHAT="$(python3 -I "$RADICE_PACCHETTO/avvio/componi.py" --pacchetto "$RADICE_PACCHETTO" --dati "$COPIA_PROCEDURA" \
             --chat "$CARTELLA_CHAT" --porta "$PORTA_CHAT" --origine "$ORIGINE" --codice "${CODICE_ATTIVO:-no}" \
             --potenziamenti "$FILE_POTENZIAMENTI" 2>> "$REGISTRO_INSTALLAZIONE")"; then
@@ -161,7 +163,8 @@ riavvia_chat() {
     # profili attivi su, poi LibreChat ricreato perché rilegga configurazione e ruoli
     local CONTENITORI=(liberanos-mongo:MongoDB liberanos-api:LibreChat)
     in_compose up -d --remove-orphans >> "$REGISTRO_INSTALLAZIONE" 2>&1 || { fallisce installa.errore.avvio "registro=$REGISTRO_INSTALLAZIONE"; return 1; }
-    in_compose up -d --force-recreate api >> "$REGISTRO_INSTALLAZIONE" 2>&1
+    in_compose up -d --force-recreate guardrail api >> "$REGISTRO_INSTALLAZIONE" 2>&1
+    CONTENITORI+=(liberanos-guardrail:Guardrail)
     documenti_attivi && CONTENITORI+=(liberanos-vectordb:"PostgreSQL pgvector" liberanos-rag:"RAG API")
     attendi_container riavvio 420 "${CONTENITORI[@]}" || { fallisce installa.errore.avvio "registro=$REGISTRO_INSTALLAZIONE"; return 1; }
     return 0
@@ -190,6 +193,33 @@ chiudi_con() {
 }
 
 # ------------------------------------------------------------------ azioni
+
+applica_guardrail() {
+    # impostazioni controllate da root e riscritte: il Guardrail se ne accorge alla richiesta dopo, senza riavvii
+    local ESITO
+    if ! ESITO="$(cruscotto_py applica "$RICHIESTA" 2>> "$REGISTRO_INSTALLAZIONE")"; then
+        rifiuto_da_json "$ESITO"
+        return 1
+    fi
+    return 0
+}
+
+verifica_guardrail() {
+    local TENTATIVO
+    for TENTATIVO in 1 2 3 4 5 6; do
+        guardrail_risponde && return 0
+        sleep 5
+    done
+    fallisce cruscotto.errore.guardrail_fermo
+    return 1
+}
+
+azione_guardrail() {
+    stato inizia esame guardrail
+    carica_contesto || return 1
+    passo_azione esame applica_guardrail || return 1
+    passo_azione guardrail verifica_guardrail || return 1
+}
 
 azione_configurazione() {
     stato inizia esame configurazione scarica permessi riavvio assistenti
@@ -399,6 +429,7 @@ esegui_richiesta() {
     annota "richiesta $ID_RICHIESTA: $AZIONE"
     case "$AZIONE" in
         aspetto|stile|modelli|chiavi|potenziamenti) azione_configurazione ;;
+        guardrail) azione_guardrail ;;
         account_nuovo|account_password|account_elimina|account_admin) azione_account "$AZIONE" ;;
         copia) azione_copia ;;
         copia_elimina) azione_copia_elimina ;;

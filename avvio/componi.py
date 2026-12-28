@@ -10,6 +10,7 @@ I segreti già presenti nel .env (MongoDB, chiavi di cifratura, JWT) restano: un
 import argparse
 import json
 import os
+import pwd
 import re
 import secrets
 import shutil
@@ -20,11 +21,30 @@ MARCHIO_PREDEFINITO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64
 """
 CSS_MARCHIO = """/* Liberanos - foglio aggiunto da nginx alla pagina della chat */
 img[src*="/assets/logo.svg"] { object-fit: contain; }
-"""
+
+/* Impostazioni > Generale: la riga del collegamento alla dashboard di Liberanos si chiama solo "Admin",
+   e il pulsante mostra ingranaggio e tre puntini al posto di "Aperto Pannello amministratore" */
+#admin-panel-label { font-size: 0 !important; }
+#admin-panel-label::after { content: "Admin"; font-size: 0.875rem; }
+a[aria-labelledby="admin-panel-label"] { font-size: 0 !important; gap: 6px; color: #0A2342 !important; border-color: #0A2342 !important; }
+a[aria-labelledby="admin-panel-label"] > svg { display: none !important; }
+a[aria-labelledby="admin-panel-label"]::before {
+  content: ""; display: inline-block; width: 18px; height: 18px; background-color: #0A2342;
+  -webkit-mask: url("__INGRANAGGIO__") center / contain no-repeat; mask: url("__INGRANAGGIO__") center / contain no-repeat;
+}
+a[aria-labelledby="admin-panel-label"]::after { content: "\\22EF"; font-size: 18px; line-height: 1; font-weight: 700; color: #0A2342; }
+.dark a[aria-labelledby="admin-panel-label"] { color: #D6ECFA !important; border-color: #D6ECFA !important; }
+.dark a[aria-labelledby="admin-panel-label"]::before { background-color: #D6ECFA; }
+.dark a[aria-labelledby="admin-panel-label"]::after { color: #D6ECFA; }
+""".replace("__INGRANAGGIO__", "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")
 SEGRETI_ENV = ("LIBERANOS_MONGO_UTENTE", "LIBERANOS_MONGO_PAROLA", "CREDS_KEY", "CREDS_IV", "JWT_SECRET",
                "JWT_REFRESH_SECRET", "CODEAPI_JWT_PRIVATE_KEY_BASE64", "CODICE_ETICHETTA",
                "LIBERANOS_PG_UTENTE", "LIBERANOS_PG_PAROLA")
 VOCI_TTS = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
+# la chat non parla più direttamente con i fornitori: passa dal Guardrail, sulla rete interna dei container
+GUARDRAIL_OPENROUTER = "http://guardrail:8090/api/v1"
+GUARDRAIL_OPENAI = "http://guardrail:8090/openai/v1"
+UTENTE_GUARDRAIL = "liberanos-guardrail"
 STRUMENTI_IMMAGINI = {"openai": ("image_gen_oai", "IMAGE_GEN_OAI_API_KEY"), "gemini": ("gemini_image_gen", "GEMINI_API_KEY"),
                       "flux": ("flux", "FLUX_API_KEY")}
 
@@ -107,6 +127,7 @@ def componi_env(chat, chiavi, origine, nome, porta, codice, potenziamenti):
     righe = [
         "# Liberanos - generato da componi.py: le modifiche a mano si perdono alla prossima esecuzione",
         f"LIBERANOS_PORTA_CHAT={porta}",
+        f"LIBERANOS_UTENTE_GUARDRAIL={utente_guardrail()}",
         *(f"{n}={segreti[n]}" for n in ("LIBERANOS_MONGO_UTENTE", "LIBERANOS_MONGO_PAROLA", "LIBERANOS_PG_UTENTE", "LIBERANOS_PG_PAROLA")),
         "",
         f"OPENROUTER_KEY={chiavi['openrouter']}",
@@ -117,11 +138,11 @@ def componi_env(chat, chiavi, origine, nome, porta, codice, potenziamenti):
         "TRUST_PROXY=1",
         "NO_INDEX=true",
         f"APP_TITLE={titolo}",
-        "CUSTOM_FOOTER=Liberanos © Lomazzi Federico",
+        "CUSTOM_FOOTER=Powered by Liberanos © [Lomazzi Federico](https://lomazzifederico.it)",
         "HELP_AND_FAQ_URL=https://lomazzifederico.it",
         "ENDPOINTS=custom,agents",
         "ENABLE_INSIGHTS=false",
-        f"ADMIN_PANEL_URL={origine}/cruscotto/",
+        f"ADMIN_PANEL_URL={origine}/dashboard/",
         "",
         *(f"{n}={segreti[n]}" for n in ("CREDS_KEY", "CREDS_IV", "JWT_SECRET", "JWT_REFRESH_SECRET")),
         "",
@@ -164,6 +185,15 @@ def componi_env(chat, chiavi, origine, nome, porta, codice, potenziamenti):
     scrivi_riservato(os.path.join(chat, ".env"), "\n".join(righe) + "\n")
 
 
+def utente_guardrail():
+    # il container del Guardrail gira con un utente suo, che legge le impostazioni e scrive solo i suoi contatori
+    try:
+        voce = pwd.getpwnam(UTENTE_GUARDRAIL)
+        return f"{voce.pw_uid}:{voce.pw_gid}"
+    except KeyError:
+        return "65534:65534"
+
+
 def potenziamenti_env(potenziamenti, chiave_openrouter):
     # ogni chiave dei potenziamenti finisce nel .env con il nome che LibreChat si aspetta
     righe = [""]
@@ -188,9 +218,10 @@ def potenziamenti_env(potenziamenti, chiave_openrouter):
     if documenti:
         # embeddings dalla stessa chiave OpenRouter (API compatibile OpenAI) oppure da una chiave OpenAI propria
         if documenti.get("fornitore") == "openai":
-            righe += [f"RAG_OPENAI_API_KEY={documenti['chiave']}", "EMBEDDINGS_MODEL=text-embedding-3-small"]
+            righe += [f"RAG_OPENAI_API_KEY={documenti['chiave']}", f"RAG_OPENAI_BASEURL={GUARDRAIL_OPENAI}",
+                      "EMBEDDINGS_MODEL=text-embedding-3-small"]
         else:
-            righe += [f"RAG_OPENAI_API_KEY={chiave_openrouter}", "RAG_OPENAI_BASEURL=https://openrouter.ai/api/v1",
+            righe += [f"RAG_OPENAI_API_KEY={chiave_openrouter}", f"RAG_OPENAI_BASEURL={GUARDRAIL_OPENROUTER}",
                       "EMBEDDINGS_MODEL=openai/text-embedding-3-small"]
         righe += ["EMBEDDINGS_PROVIDER=openai", "RAG_API_URL=http://rag_api:8000"]
     return righe if len(righe) > 1 else []
@@ -257,7 +288,10 @@ def componi_yaml(chat, dati, testi, codice, ricerca, origine, potenziamenti):
         "  custom:",
         '    - name: "OpenRouter"',
         '      apiKey: "${OPENROUTER_KEY}"',
-        '      baseURL: "https://openrouter.ai/api/v1"',
+        f"      baseURL: {yaml(GUARDRAIL_OPENROUTER)}",
+        # dietro il Guardrail l'indirizzo non dice più "openrouter.ai": il profilo dei parametri va dichiarato
+        "      customParams:",
+        '        defaultParamsEndpoint: "openrouter"',
         "      headers:",
         f"        HTTP-Referer: {yaml(origine)}",
         f"        X-Title: {yaml(nome)}",

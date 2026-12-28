@@ -92,6 +92,7 @@ principale() {
     # prima i file (la configurazione della copia, compresi i segreti di MongoDB), poi i dati
     con_rotellina ripristina.fermo -- bash -c "cd '$CARTELLA_CHAT' && docker compose stop api >> '$REGISTRO_RIPRISTINO' 2>&1" || true
     con_rotellina ripristina.file -- tar -C / -xf "$LAVORO/file.tar" || ferma ripristina.non_riuscito
+    allinea_guardrail
     con_rotellina ripristina.avvio_db -- bash -c "cd '$CARTELLA_CHAT' && docker compose up -d mongodb >> '$REGISTRO_RIPRISTINO' 2>&1 && sleep 8"
     con_rotellina ripristina.mongo -- ripristina_mongo || ferma ripristina.non_riuscito
     if [ -f "$LAVORO/vettori.sql.gz" ]; then
@@ -101,6 +102,21 @@ principale() {
     con_rotellina ripristina.attesa -- attendi_api || ferma ripristina.non_riuscito
     rm -rf -- "$LAVORO"
     dice ripristina.fatto
+}
+
+allinea_guardrail() {
+    # le impostazioni del Guardrail tornano con la copia; utente e file derivati si allineano a questo server
+    local UTENTE
+    UTENTE="$(id -u liberanos-guardrail 2>/dev/null):$(id -g liberanos-guardrail 2>/dev/null)"
+    if [[ "$UTENTE" =~ ^[0-9]+:[0-9]+$ ]] && [ -f "$CARTELLA_CHAT/.env" ]; then
+        if grep -q '^LIBERANOS_UTENTE_GUARDRAIL=' "$CARTELLA_CHAT/.env"; then
+            sed -i "s/^LIBERANOS_UTENTE_GUARDRAIL=.*/LIBERANOS_UTENTE_GUARDRAIL=$UTENTE/" "$CARTELLA_CHAT/.env"
+        else
+            printf 'LIBERANOS_UTENTE_GUARDRAIL=%s\n' "$UTENTE" >> "$CARTELLA_CHAT/.env"
+        fi
+        install -d -m 0700 -o liberanos-guardrail -g liberanos-guardrail "$CARTELLA_CHAT/dati/guardrail"
+    fi
+    python3 -I "$CARTELLA_PROGRAMMA/attuale/avvio/cruscotto.py" guardrail >> "$REGISTRO_RIPRISTINO" 2>&1 || true
 }
 
 principale "$@"

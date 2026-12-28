@@ -97,6 +97,7 @@ principale() {
         "${CARTELLA_CHAT#/}/.env" "${CARTELLA_CHAT#/}/librechat.yaml" "${CARTELLA_CHAT#/}/docker-compose.yml" \
         "${CARTELLA_CHAT#/}/prezzi.json" "${CARTELLA_CHAT#/}/marchio" "${CARTELLA_CHAT#/}/dati/immagini" \
         "${CARTELLA_CHAT#/}/dati/upload" "${CARTELLA_CHAT#/}/dati/skill" "${CARTELLA_CHAT#/}/codice/segreti" \
+        "${CARTELLA_CHAT#/}/guardrail" \
         "${CARTELLA_CONFIG#/}" 2>> "$LAVORO/avvisi.txt" || ferma "archivio dei file non riuscito"
     sotto file fatto installa.sotto.copia_file nota=installa.sotto.megabyte "fatti=$(megabyte "$LAVORO/file.tar")" "totale=$(megabyte "$LAVORO/file.tar")"
 

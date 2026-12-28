@@ -71,6 +71,20 @@ print("account con impostazioni proprie:", len(d.get("account", {})))' 2>/dev/nu
     tail -15 "$CARTELLA_REGISTRI/nginx.log" 2>/dev/null
     sezione "LibreChat (ultime 40 righe)"
     docker logs --tail 40 liberanos-api 2>&1
+    sezione "Guardrail (ultime 30 righe: solo percorsi, esiti e numeri, mai i dati)"
+    docker logs --tail 30 liberanos-guardrail 2>&1
+    python3 -I -c 'import json
+d = json.load(open("/etc/liberanos/guardrail.json")).get("impostazioni", {})
+a = d.get("anonimizzazione", {})
+print("Guardrail", "acceso" if d.get("attivo") else "spento", "- anonimizzazione", "accesa" if a.get("attiva") else "spenta")
+print("profilo:", a.get("profilo"), "- approvazione:", a.get("approvazione"), "- non leggibili:", a.get("non_leggibili"),
+      "- interruttore:", a.get("disattivabile"), "- tempo massimo:", a.get("tempo_massimo"))
+# le regole in ordine, senza i valori cercati: nomi di clienti e codici restano fuori dal rapporto
+for n, r in enumerate(a.get("regole") or [], 1):
+    stato = "accesa" if r.get("attiva") else "spenta"
+    print("%3d. %s %s %s (%d valori) %s" % (n, stato, r.get("azione"), r.get("tipo"), len(r.get("valori") or []), r.get("nome")))
+if "categorie" in a:
+    print("impostazioni della prima 0.4.0: saranno convertite in regole al prossimo salvataggio")' 2>/dev/null
     sezione "MongoDB (ultime 10 righe)"
     docker logs --tail 10 liberanos-mongo 2>&1
     if docker inspect liberanos-rag >/dev/null 2>&1; then

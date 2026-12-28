@@ -1,5 +1,47 @@
 # Registro delle versioni
 
+## 0.4.0 - 28/12/2026
+
+**Guardrail, sezione Anonimizzazione**
+
+- Nuovo servizio Guardrail tra la chat e OpenRouter, in un container suo sulla rete interna (`guardrail:8090`), senza porte verso l'esterno. LibreChat e il RAG non parlano più direttamente con i fornitori: tutto quello che esce dal server passa da lì.
+- I dati sensibili diventano segnaposto come `[IBAN_1]` o `[PASSWORD_1]` prima di partire, e nella risposta tornano i valori veri. Lo stesso dato prende sempre lo stesso segnaposto all'interno di una richiesta; la tabella dei valori sta in memoria solo per la durata della richiesta, su disco non resta niente.
+- Un motore a regole, come un firewall ma sui testi. Le regole stanno in una tabella ordinata e per ogni tratto di testo decide la prima che lo prende: quelle sotto non lo toccano più. Così una regola «Lascia passare» messa in alto protegge i codici aziendali dalle regole che oscurano, e l'ordine si cambia con due frecce.
+- Ogni regola dice cosa cerca (un riconoscitore di serie, un elenco di parole, una maschera con `#` `@` `?` `*`, un'espressione regolare Python con l'eventuale gruppo che indica la sola parte da decidere), con quali controlli (mod 97, Luhn, codice fiscale, partita IVA, codici GS1, lunghezza minima e massima), in quale contesto (parole subito prima o entro una distanza, parole che escludono, parole dopo; nei dati JSON conta anche il nome del campo), in quali parti della richiesta (messaggi di chi scrive, risposte precedenti, istruzioni di sistema e degli agenti, argomenti e risultati degli strumenti, indici dei documenti) e cosa fare: oscurare con un'etichetta scelta (`[MATRICOLA_1]`), lasciar passare, fermare il messaggio o solo contare, per provare una regola prima di accenderla.
+- Riconoscitori di serie: IBAN (con mod 97), carte di pagamento (circuiti veri + Luhn, solo 15, 16 e 19 cifre), codice fiscale (con carattere di controllo), partita IVA (cifra di controllo e codice dell'ufficio, solo se annunciata), password e PIN, chiavi API e gettoni noti, chiavi private, email, telefoni (solo nelle forme vere), codici a barre GS1 e un codice generico per le regole che proteggono articoli, documenti e riferimenti.
+- Le regole di serie sono visibili e modificabili come tutte le altre, e partono da tre profili: «Generale», «Logistica e magazzino» (codici a barre, colli e spedizioni sempre liberi, carte solo se annunciate) e «Studio professionale» (recapiti coperti, riferimenti di pratica liberi). Le regole si esportano e si importano in JSON.
+- Codici aziendali al riparo di serie: un numero subito dopo una delle 107 parole che annunciano un codice («art.», «SKU», «EAN», «DDT», «bolla», «fattura», «offerta», «ordine», «rif.», «lotto», «IMEI»… anche in inglese, francese e tedesco, e come chiavi JSON tipo `codice_articolo`) resta com'è, perché un agente che li deve abbinare li ritrovi. Su numeri e codici GS1 a caso zero falsi allarmi, tranne i numeri di 16 e 19 cifre scritti da soli (3,8% e 2,8%), indistinguibili da una carta vera: per quelli basta una regola «Lascia passare» o le parole davanti.
+- Le regole scritte a mano non possono bloccare il servizio: ogni richiesta si controlla in un processo a parte con un tempo massimo (10 secondi di serie). Se una regola si incastra il messaggio non parte, e chi scrive e il registro sanno quale regola. Al salvataggio ogni espressione viene messa alla prova su testi costruiti apposta, e quelle lente sono rifiutate con il loro nome; quelle con quantificatori annidati, rimandi a gruppi o che prendono il vuoto non passano nemmeno.
+- Esempi per regola: «da prendere» e «da non prendere». Al salvataggio ogni regola accesa li prova con tutte le regole che ha davanti, e se un esempio lo decide un'altra regola il salvataggio dice quale.
+- Più di 50.000 dati da coprire in un solo testo: il messaggio si ferma, invece di partire coperto a metà.
+- Interruttore sotto la casella della chat: spegne l'anonimizzazione per la conversazione aperta, per esempio per contare gli IBAN di un PDF con migliaia di codici fiscali. Prima di spegnere chiede conferma; ogni nuova conversazione riparte accesa. Il servizio chiede a LibreChat chi è l'utente e se ne ha il permesso, poi rilascia un lasciapassare firmato e valido 15 minuti che viaggia nel messaggio come caratteri invisibili; il Guardrail lo verifica e lo toglie prima di inoltrare. Dalla dashboard si sceglie chi può usare l'interruttore (tutti, solo gli amministratori, gli amministratori e gli account spuntati, nessuno) e se le regole «Ferma» valgono anche con l'anonimizzazione spenta (di serie sì).
+- Gli strumenti che lavorano su questo server (codice, file, ricerca nei documenti, domande all'utente) ricevono i valori veri; quelli esterni (ricerca web, immagini, Wolfram) ricevono i segnaposto. L'elenco si cambia dalla dashboard.
+- Immagini, audio e file mandati così come sono al modello non si possono leggere: di serie passano, oppure si fermano.
+- Se le impostazioni mancano o sono rovinate il Guardrail non fa passare niente, e la chat si ferma con un messaggio. Spegnerlo è una scelta dell'amministratore e i messaggi passano così come sono.
+- I `filters` di LibreChat restano spenti: in 0.8.9 l'azione `redact` non rimette i valori nelle risposte e blocca i messaggi modificati o con allegati.
+
+**Dashboard**
+
+- Nuova sezione Guardrail: interruttore generale, Anonimizzazione con la tabella delle regole (una scheda per regola, frecce per l'ordine, duplica, elimina, profili, esporta e importa), interruttore nella chat con gli account, approvazione, allegati, strumenti, tempo massimo. La prova mostra cosa arriverebbe all'AI con le regole della pagina, anche prima di applicarle, e per ogni tratto quale regola l'ha deciso. Le modifiche valgono subito, senza riavviare la chat.
+- Contatori: dati oscurati oggi e negli ultimi 7 giorni, messaggi fermati, messaggi inviati senza anonimizzazione, e per ogni regola i tratti decisi negli ultimi 7 giorni. Solo numeri, mai i valori.
+- Dopo un salvataggio rifiutato (un'espressione lenta, un esempio che non torna) le modifiche restano nel modulo, e l'errore nomina la regola da correggere.
+
+**Altro**
+
+- Gli aggiornamenti ricopiano anche il `docker-compose.yml` della chat: prima restava quello dell'installazione.
+- Il rapporto diagnostico riporta stato e ultime righe del Guardrail; la copia di sicurezza ne contiene le impostazioni, e il ripristino le riallinea al server.
+- Al primo certificato il terminale non mostra più l'errore su `certbot.log` che non esiste ancora.
+- Nella pagina di benvenuto il tempo dell'installazione è «dai 15 ai 30 minuti».
+- `strumenti/prove_guardrail.py`: prove del riconoscimento, del motore a regole e del servizio contro un OpenRouter finto.
+
+## 0.3.6 - 26/12/2026
+
+- «Dashboard» non si traduce più: si chiama così in tutte le lingue, e l'indirizzo è `/dashboard/`. Il vecchio `/cruscotto/` rimanda lì.
+- Nella chat, in Impostazioni, la voce che apre la dashboard si chiama «Admin» e il pulsante mostra solo ingranaggio e tre puntini, in blu scuro.
+- Footer della chat: «Powered by Liberanos © Lomazzi Federico».
+- Lo spinner nel terminale non va più a capo quando il testo è più largo della finestra (PuTTY a 80 colonne).
+- Testi dell'installazione più brevi; nell'avanzamento dei download «attività» al posto di «strati».
+
 ## 0.3.5 - 26/12/2026
 
 - Certificato: se Let's Encrypt rifiuta, adesso si vede il motivo vero e non più solo «An unexpected error occurred». Per il limite di 5 certificati in 7 giorni sullo stesso indirizzo IP viene detto quando si sblocca e cosa fare.
@@ -14,9 +56,9 @@
 
 ## 0.3.3 - 26/12/2026
 
-**Cruscotto**
+**Dashboard**
 
-- Il Cruscotto (`/cruscotto/`) adesso è completo. Nella panoramica si vedono spesa su OpenRouter, tetto della chiave, RAM, disco, stato dei container e ultime operazioni; i dati si aggiornano ogni 10 minuti e dopo ogni modifica.
+- La Dashboard (`/dashboard/`) adesso è completo. Nella panoramica si vedono spesa su OpenRouter, tetto della chiave, RAM, disco, stato dei container e ultime operazioni; i dati si aggiornano ogni 10 minuti e dopo ogni modifica.
 - Si cambiano nome, logo e frase di benvenuto della chat, e lo stile delle risposte. Ci sono quattro stili di partenza (formale, cordiale, conciso, didattico) da modificare a piacere.
 - Modelli: aggiunta, rimozione, nome mostrato, predefinito. Se non si vuole il prezzo di OpenRouter lo si può scrivere a mano.
 - Account: creazione, cambio password, nomina o rimozione di un amministratore, eliminazione. L'ultimo amministratore non si può togliere.
@@ -24,7 +66,7 @@
 
 **Copie, aggiornamenti, diagnosi**
 
-- Copia di sicurezza automatica ogni notte, più quelle fatte a mano. Contiene MongoDB, indici dei documenti, file caricati e configurazione. Le copie stanno in `/var/lib/liberanos/salvataggi` e si scaricano dal Cruscotto. Prima di partire viene controllato lo spazio libero.
+- Copia di sicurezza automatica ogni notte, più quelle fatte a mano. Contiene MongoDB, indici dei documenti, file caricati e configurazione. Le copie stanno in `/var/lib/liberanos/salvataggi` e si scaricano dalla Dashboard. Prima di partire viene controllato lo spazio libero.
 - Il ripristino si fa solo da terminale con `ripristina.sh`, di proposito, perché sovrascrive tutto.
 - `aggiorna.sh` cerca le nuove release su GitHub, controlla la firma e installa la versione nuova lasciando sul server la precedente. Con `--da` aggiorna da una cartella locale.
 - Rapporto diagnostico da scaricare e mandare a chi fa assistenza, con chiavi, token ed email oscurati.
@@ -52,7 +94,7 @@
 
 - Procedura guidata completa nel browser, passi da 3 a 8: nome e logo, chiave OpenRouter verificata subito, chiave Tavily facoltativa, modelli scelti dall'elenco di OpenRouter con i prezzi aggiornati, amministratore, dominio facoltativo.
 - Installazione della chat con `installa_chat.sh`, lanciato da systemd quando la pagina lo chiede. La pagina gira senza privilegi e root ricontrolla i dati prima di usarli. Dodici passi visibili nella pagina e nel terminale; «Riprova» salta quello che è già fatto.
-- Server vuoto: swap, fail2ban, Docker, nginx su 80 e 443, chat su `/` e procedura su `/cruscotto/`. Il dominio è facoltativo e ha un certificato suo.
+- Server vuoto: swap, fail2ban, Docker, nginx su 80 e 443, chat su `/` e procedura su `/dashboard/`. Il dominio è facoltativo e ha un certificato suo.
 - Server già in uso: si modifica solo il file nginx del sottodominio, gli altri siti restano come sono.
 - Versione completa: esecuzione del codice in NsJail, solo per l'amministratore. Se non parte, la chat funziona lo stesso.
 - La password dell'amministratore arriva a LibreChat via stdin. Finita l'installazione, password e chiavi vengono cancellate dalla cartella della pagina.

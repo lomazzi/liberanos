@@ -722,7 +722,7 @@
       const indirizzi = dati.indirizzi || {};
       const chat = indirizzi.chat || '/';
       qui('#apri-chat').href = chat;
-      qui('#apri-cruscotto').href = indirizzi.cruscotto || '/cruscotto/';
+      qui('#apri-cruscotto').href = indirizzi.cruscotto || '/dashboard/';
       qui('#finito-testo').textContent = t('procedura.finito.testo', { indirizzo: chat, email: (situazione.amministratore || {}).email || '' });
     }
   }

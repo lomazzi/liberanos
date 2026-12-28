@@ -28,6 +28,7 @@ readonly COPIA_PROCEDURA="$CARTELLA_CONFIG/procedura"
 readonly FILE_CHAT="$CARTELLA_CONFIG/chat.conf"
 STATO_INSTALLAZIONE="$CARTELLA_DATI/stato/installazione.json"
 readonly FILE_POTENZIAMENTI="$CARTELLA_CONFIG/potenziamenti.json"
+readonly UTENTE_GUARDRAIL="liberanos-guardrail"
 REGISTRO_INSTALLAZIONE="${LIBERANOS_REGISTRO:-$CARTELLA_REGISTRI/installazione.log}"
 readonly CARTELLA_CODICE="$CARTELLA_CHAT/codice"
 readonly REGISTRO_CODICE="ghcr.io/librechat-ai"
@@ -63,6 +64,7 @@ DOMINIO_ATTIVO=""
 CERTIFICATO_FILE=""
 CHIAVE_FILE=""
 CODICE_ATTIVO="no"
+CHIAVE_ANTEPRIMA=""
 
 annota() {
     printf '%s %s\n' "$(date '+%d/%m/%Y %H:%M:%S')" "$*" >> "$REGISTRO_INSTALLAZIONE" 2>/dev/null
@@ -622,11 +624,32 @@ passo_dominio() {
 
 # ------------------------------------------------------------------ 6. configurazione
 
+prepara_guardrail() {
+    # il Guardrail: utente suo, codice e impostazioni nella cartella della chat, contatori scrivibili solo da lui
+    if ! getent passwd "$UTENTE_GUARDRAIL" >/dev/null 2>&1; then
+        useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$UTENTE_GUARDRAIL" \
+            >> "$REGISTRO_INSTALLAZIONE" 2>&1 || return 1
+        registra_modifica utente "$UTENTE_GUARDRAIL"
+    fi
+    install -d -m 0755 "$CARTELLA_CHAT" "$CARTELLA_CHAT/dati" "$CARTELLA_CHAT/guardrail"
+    install -m 0644 "$RADICE_PACCHETTO/guardrail/anonimizzazione.py" "$RADICE_PACCHETTO/guardrail/guardrail.py" \
+        "$RADICE_PACCHETTO/guardrail/approvazione.js" "$CARTELLA_CHAT/guardrail/" || return 1
+    install -d -m 0700 -o "$UTENTE_GUARDRAIL" -g "$UTENTE_GUARDRAIL" "$CARTELLA_CHAT/dati/guardrail" || return 1
+    # impostazioni di root (di serie alla prima volta) e le due copie derivate, con i testi nella lingua della chat
+    CHIAVE_ANTEPRIMA="$(python3 -I "$RADICE_PACCHETTO/avvio/cruscotto.py" guardrail 2>> "$REGISTRO_INSTALLAZIONE")" || return 1
+    [[ "$CHIAVE_ANTEPRIMA" =~ ^[a-f0-9]{48}$ ]] || return 1
+    return 0
+}
+
 passo_configurazione() {
     install -d -m 0755 "$CARTELLA_CHAT/dati"
     install -d -m 0755 -o 1000 -g 1000 "$CARTELLA_CHAT/dati/immagini" "$CARTELLA_CHAT/dati/upload" "$CARTELLA_CHAT/dati/log" "$CARTELLA_CHAT/dati/skill"
     install -d -m 0700 "$CARTELLA_CHAT/dati/mongo"
     install -m 0644 "$RADICE_PACCHETTO/chat/docker-compose.yml" "$CARTELLA_CHAT/docker-compose.yml"
+    if ! prepara_guardrail; then
+        fallisce installa.errore.guardrail "registro=$REGISTRO_INSTALLAZIONE"
+        return 1
+    fi
     local CODICE_ORA="no"
     [[ ",$(valore_env COMPOSE_PROFILES)," == *",codice,"* ]] && CODICE_ORA="si"
     if ! ICONA_CHAT="$(python3 -I "$RADICE_PACCHETTO/avvio/componi.py" --pacchetto "$RADICE_PACCHETTO" --dati "$COPIA_PROCEDURA" \
@@ -692,11 +715,11 @@ attendi_chat() {
 }
 
 passo_avvio() {
-    in_compose up -d mongodb api >> "$REGISTRO_INSTALLAZIONE" 2>&1 || { fallisce installa.errore.avvio "registro=$REGISTRO_INSTALLAZIONE"; return 1; }
-    # se la configurazione è cambiata da un tentativo precedente, la chat deve rileggerla
-    in_compose up -d --force-recreate api >> "$REGISTRO_INSTALLAZIONE" 2>&1
-    if ! attendi_container avvio 420 liberanos-mongo:MongoDB liberanos-api:LibreChat; then
-        in_compose logs --tail 60 api mongodb >> "$REGISTRO_INSTALLAZIONE" 2>&1
+    in_compose up -d mongodb guardrail api >> "$REGISTRO_INSTALLAZIONE" 2>&1 || { fallisce installa.errore.avvio "registro=$REGISTRO_INSTALLAZIONE"; return 1; }
+    # se la configurazione è cambiata da un tentativo precedente, la chat (e il Guardrail) la devono rileggere
+    in_compose up -d --force-recreate guardrail api >> "$REGISTRO_INSTALLAZIONE" 2>&1
+    if ! attendi_container avvio 420 liberanos-mongo:MongoDB liberanos-guardrail:Guardrail liberanos-api:LibreChat; then
+        in_compose logs --tail 60 api mongodb guardrail >> "$REGISTRO_INSTALLAZIONE" 2>&1
         fallisce installa.errore.avvio "registro=$REGISTRO_INSTALLAZIONE"
         return 1
     fi
@@ -1007,10 +1030,11 @@ passo_verifica() {
     local HOST=""
     [ -n "$DOMINIO_ATTIVO" ] && HOST="$DOMINIO_ATTIVO"
     local VOCE PERCORSO NOME
-    for VOCE in "/|installa.sotto.verifica_chat" "/api/config|installa.sotto.verifica_api" "/cruscotto/|installa.sotto.verifica_cruscotto"; do
+    for VOCE in "/|installa.sotto.verifica_chat" "/api/config|installa.sotto.verifica_api" "/dashboard/|installa.sotto.verifica_cruscotto"; do
         sotto verifica "${VOCE%%|*}" attesa "${VOCE#*|}"
     done
-    for VOCE in "/|installa.sotto.verifica_chat" "/api/config|installa.sotto.verifica_api" "/cruscotto/|installa.sotto.verifica_cruscotto"; do
+    sotto verifica guardrail attesa installa.sotto.verifica_guardrail
+    for VOCE in "/|installa.sotto.verifica_chat" "/api/config|installa.sotto.verifica_api" "/dashboard/|installa.sotto.verifica_cruscotto"; do
         PERCORSO="${VOCE%%|*}"
         NOME="${VOCE#*|}"
         sotto verifica "$PERCORSO" in_corso "$NOME"
@@ -1021,7 +1045,22 @@ passo_verifica() {
         fi
         sotto verifica "$PERCORSO" fatto "$NOME"
     done
+    sotto verifica guardrail in_corso installa.sotto.verifica_guardrail
+    if ! guardrail_risponde; then
+        sotto verifica guardrail errore installa.sotto.verifica_guardrail
+        fallisce installa.errore.verifica "cosa=Guardrail"
+        return 1
+    fi
+    sotto verifica guardrail fatto installa.sotto.verifica_guardrail
     return 0
+}
+
+guardrail_risponde() {
+    # il Guardrail legge le sue impostazioni e risponde sulla rete interna; LibreChat lo vede con il suo nome
+    in_compose exec -T guardrail python3 -I -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/salute', timeout=5).status == 200 else 1)" \
+        >> "$REGISTRO_INSTALLAZIONE" 2>&1 || return 1
+    in_compose exec -T api node -e "fetch('http://guardrail:8090/salute').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
+        >> "$REGISTRO_INSTALLAZIONE" 2>&1
 }
 
 # ------------------------------------------------------------------ fine
@@ -1036,7 +1075,7 @@ concludi() {
         printf '{"ricerca": {"attivo": true, "riordino": "nessuno"}, "predefiniti": {"ricerca": true, "documenti": false, "personalita": true, "immagini": false, "wolfram": false}, "account": {}}\n' > "$FILE_POTENZIAMENTI"
         umask 022
     fi
-    stato finita "$ORIGINE/" "$ORIGINE/cruscotto/"
+    stato finita "$ORIGINE/" "$ORIGINE/dashboard/"
     annota "chat installata: $ORIGINE/"
     LIBERANOS_SOLO_STATO=1 bash "$RADICE_PACCHETTO/avvio/azioni.sh" --stato >> "$REGISTRO_INSTALLAZIONE" 2>&1 8>&- || true
 }

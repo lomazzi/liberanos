@@ -58,7 +58,7 @@ prepara_programmi() {
     INIZIO="$(date +%s)"
     while kill -0 "$PID" 2>/dev/null; do
         if [ -t 1 ]; then
-            printf '\r  %s %s (%s s)\033[K' "${FOTOGRAMMI:$((GIRO % 4)):1}" "apt-get" "$(( $(date +%s) - INIZIO ))"
+            riga_rotellina "${FOTOGRAMMI:$((GIRO % 4)):1}" "apt-get" "$(( $(date +%s) - INIZIO ))"
             GIRO=$((GIRO + 1))
         fi
         sleep 0.2
@@ -181,6 +181,18 @@ ferma_processo() {
     return 0
 }
 
+riga_rotellina() {
+    # $1 fotogramma, $2 testo, $3 secondi; su un terminale stretto il testo si accorcia: una riga che va a capo
+    # non torna più indietro con \r e la rotellina scenderebbe di una riga a ogni giro
+    local LC_ALL=C.UTF-8 COLONNE CODA="(${3} s)" MASSIMO TESTO="$2"
+    COLONNE="$(stty size < /dev/tty 2>/dev/null | cut -d' ' -f2)"
+    [[ "$COLONNE" =~ ^[0-9]+$ ]] || COLONNE=80
+    MASSIMO=$(( COLONNE - 6 - ${#CODA} ))
+    [ "$MASSIMO" -ge 10 ] || MASSIMO=10
+    [ "${#TESTO}" -le "$MASSIMO" ] || TESTO="${TESTO:0:$((MASSIMO - 1))}…"
+    printf '\r  %s %s %s\033[K' "$1" "$TESTO" "$CODA"
+}
+
 avvia_rotellina() {
     # | / - \ come ai tempi del DOS: gira finché si aspetta, con i secondi trascorsi accanto.
     # Senza terminale (riga user data, registri) si stampa solo il testo, una volta.
@@ -196,7 +208,7 @@ avvia_rotellina() {
         GIRO=0
         INIZIO="$(date +%s)"
         while :; do
-            printf '\r  %s %s (%s s)\033[K' "${FOTOGRAMMI:$((GIRO % 4)):1}" "$TESTO" "$(( $(date +%s) - INIZIO ))"
+            riga_rotellina "${FOTOGRAMMI:$((GIRO % 4)):1}" "$TESTO" "$(( $(date +%s) - INIZIO ))"
             GIRO=$((GIRO + 1))
             sleep 0.15
         done

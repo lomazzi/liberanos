@@ -150,6 +150,12 @@ contenuto_nginx_chat() {
     [ "$IPV6" = "si" ] && ASCOLTO_80+=$'\n    listen [::]:80'"$DEF;"
     TIPO="$(tipo_icona "$ICONA_CHAT")"
     for VOCE in "$@"; do NOMI+=("${VOCE%%|*}"); done
+    # la chiave che nginx aggiunge alle richieste di anteprima del Guardrail; il servizio accetta solo quelle
+    local CHIAVE_GUARDRAIL="${CHIAVE_ANTEPRIMA:-}"
+    if ! [[ "$CHIAVE_GUARDRAIL" =~ ^[a-f0-9]{48}$ ]]; then
+        CHIAVE_GUARDRAIL="$(python3 -I "${RADICE_PACCHETTO:-$CARTELLA_PROGRAMMA/attuale}/avvio/cruscotto.py" guardrail 2>/dev/null | tail -1)"
+    fi
+    [[ "$CHIAVE_GUARDRAIL" =~ ^[a-f0-9]{48}$ ]] || CHIAVE_GUARDRAIL="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
     cat <<NGINX
 # Liberanos - file creato dalla procedura il $(date '+%d/%m/%Y %H:%M'); il disinstallatore lo rimuove.
 # La chat ($NOME_CHAT_NGINX) risponde su /, la procedura e il Cruscotto di Liberanos sui loro percorsi.
@@ -160,6 +166,7 @@ map \$http_upgrade \$liberanos_connessione {
 }
 
 limit_req_zone \$binary_remote_addr zone=liberanos_chat_accesso:10m rate=10r/m;
+limit_req_zone \$binary_remote_addr zone=liberanos_guardrail:10m rate=60r/m;
 
 server {
     $ASCOLTO_80
@@ -222,7 +229,42 @@ server {
         expires 1h;
     }
 
-    location ~ ^/(comune|lingue|benvenuto|accesso|controllo|procedura|cruscotto|stato)(/|\$) {
+    # Guardrail: la finestra di approvazione nella chat e la sua anteprima, solo con una sessione valida di LibreChat
+    location = /liberanos/guardrail/approvazione.js {
+        alias $CARTELLA_CHAT/guardrail/approvazione.js;
+        types { }
+        default_type "text/javascript; charset=utf-8";
+        add_header X-Content-Type-Options nosniff always;
+        add_header Cache-Control "no-cache" always;
+    }
+    location ~ ^/liberanos/guardrail/(anteprima|stato|lasciapassare)\$ {
+        auth_request /liberanos/guardrail/sessione;
+        limit_req zone=liberanos_guardrail burst=30 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:$PORTA_SERVIZIO/api/guardrail/\$1;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Authorization \$http_authorization;
+        proxy_set_header Cookie "";
+        proxy_set_header X-Liberanos-Guardrail "$CHIAVE_GUARDRAIL";
+        client_max_body_size 512k;
+    }
+    location = /liberanos/guardrail/sessione {
+        internal;
+        proxy_pass http://127.0.0.1:$PORTA_CHAT/api/user;
+        proxy_http_version 1.1;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Authorization \$http_authorization;
+        proxy_set_header Cookie "";
+    }
+
+    location ~ ^/(comune|lingue|benvenuto|accesso|controllo|procedura|dashboard|cruscotto|stato)(/|\$) {
         proxy_pass http://127.0.0.1:$PORTA_SERVIZIO;
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
@@ -266,7 +308,7 @@ server {
         proxy_cache off;
         proxy_read_timeout 900s;
         proxy_send_timeout 900s;
-        sub_filter '<base href="/" />' '<base href="/" /><link rel="stylesheet" href="/marchio/liberanos-chat.css" />';
+        sub_filter '<base href="/" />' '<base href="/" /><link rel="stylesheet" href="/marchio/liberanos-chat.css" /><script src="/liberanos/guardrail/approvazione.js"></script>';
         sub_filter '<title>LibreChat</title>' '<title>$NOME_CHAT_NGINX</title>';
         sub_filter 'href="assets/favicon-32x32.png"' 'href="/marchio/icona"';
         sub_filter 'href="assets/favicon-16x16.png"' 'href="/marchio/icona"';

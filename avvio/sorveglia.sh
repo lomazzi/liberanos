@@ -29,7 +29,7 @@ esegui_controllo() {
         giro=$((giro + 1))
         adesso="$(date +%s)"
         if [ -t 2 ]; then
-            printf '\r  %s %s (%s s)\033[K' "${fotogrammi:$((giro % 4)):1}" "$in_corso" "$((adesso - ultimo_cambio))" >&2
+            riga_rotellina "${fotogrammi:$((giro % 4)):1}" "$in_corso" "$((adesso - ultimo_cambio))" >&2
         fi
         firma="$(cksum < "$avanzamento" 2>/dev/null)"
         if [ -n "$firma" ] && [ "$firma" != "$ultima_firma" ]; then
