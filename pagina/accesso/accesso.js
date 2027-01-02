@@ -105,7 +105,7 @@
   }
 
   function codiceDalCollegamento() {
-    // la cartella web passa il codice dopo il #: non arriva mai al server nei registri, e qui lo si toglie subito
+    // il codice passato dopo il # non arriva mai al server nei registri, e qui lo si toglie subito
     const corrispondenza = /(?:^#|&)codice=([A-Za-z0-9-]{10,40})/.exec(window.location.hash);
     if (corrispondenza) {
       history.replaceState(null, '', window.location.pathname);

@@ -144,7 +144,6 @@ PYTHON
     annota "il servizio non risponde (tentativi: $TENTATIVO)"
     [ "${SERVIZIO_ESCE_SE_FALLISCE:-1}" -eq 1 ] || return 1
     dice_errore avvio.servizio_fallito
-    scrivi_stato_web errore "" servizio
     exit 1
 }
 

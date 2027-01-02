@@ -143,7 +143,6 @@ with open(provvisorio, "w", encoding="utf-8") as file:
 os.chmod(provvisorio, 0o644)
 os.replace(provvisorio, destinazione)
 PYTHON
-    scrivi_stato_web "$FASE" "$INDIRIZZO" "$DETTAGLIO"
 }
 
 cartella_stato_attuale() {
@@ -154,23 +153,6 @@ cartella_stato_attuale() {
     fi
 }
 
-scrivi_stato_web() {
-    # nella modalità cartella web la pagina PHP legge da qui come procede il lavoro
-    [ -n "${CARTELLA_WEB:-}" ] || return 0
-    local FASE="$1" INDIRIZZO="${2:-}" DETTAGLIO="${3:-}"
-    python3 -I - "$FASE" "$INDIRIZZO" "$DETTAGLIO" "$CARTELLA_LAVORO/stato" <<'PYTHON' | aiuto_python web_scrivi "$CARTELLA_WEB" "$GETTONE" stato.json || true
-import json, os, sys, time
-fase, indirizzo, dettaglio, cartella = sys.argv[1:5]
-dati = {"fase": fase, "indirizzo": indirizzo, "dettaglio": dettaglio[:200], "quando": int(time.time())}
-for nome in ("controllo.json", "avanzamento.json", "modifiche.json"):
-    try:
-        with open(os.path.join(cartella, nome), encoding="utf-8") as file:
-            dati[nome.split(".")[0]] = json.load(file)
-    except (OSError, ValueError):
-        pass
-print(json.dumps(dati, ensure_ascii=False))
-PYTHON
-}
 
 ferma_processo() {
     local PID="${1:-}"

@@ -1,6 +1,6 @@
 # Lingue di Liberanos
 
-Ogni testo che Liberanos mostra, nelle pagine, nella cartella web (PHP), nel Cruscotto e sul terminale, viene da questa cartella. Nessuna frase è scritta dentro il codice: il codice chiede una **chiave** (ad esempio `rapporto.titolo`) e riceve il testo nella lingua scelta.
+Ogni testo che Liberanos mostra, nelle pagine, nella Dashboard e sul terminale, viene da questa cartella. Nessuna frase è scritta dentro il codice: il codice chiede una **chiave** (ad esempio `rapporto.titolo`) e riceve il testo nella lingua scelta.
 
 La lingua di riferimento è l'**italiano** (`it.json`). Se in una lingua manca una chiave, al suo posto compare il testo italiano: niente si rompe, si vede solo una frase non tradotta.
 
@@ -86,7 +86,6 @@ Apri una pull request con `es.json`, la riga in `elenco.json` ed eventualmente `
 - Nei messaggi di errore conta dire **cosa fare**, non solo cosa non va.
 - Mantieni la forma di cortesia tipica della tua lingua per un software (ad esempio *Sie* in tedesco, *vous* in francese).
 - Nomi di prodotto (Liberanos, OpenRouter, Docker, Let's Encrypt) e sigle tecniche (KVM, cgroup-v2, IPv4) non si traducono.
-- `consenso.parola` è la parola che l'utente scrive per confermare l'installazione su un server già in uso: una sola parola, in maiuscolo, il verbo «installa» nella propria lingua.
 - `consenso.risposte_si` elenca, separate da virgole e in minuscolo, le risposte che valgono «sì» sul terminale (es. `y,yes`).
 
 ## Quando si aggiungono nuove chiavi

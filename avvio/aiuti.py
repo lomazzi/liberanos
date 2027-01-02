@@ -17,7 +17,6 @@ import time
 ESITI_VALIDI = ("completa", "leggera", "blocco")
 STATI_VALIDI = ("ok", "adatta", "blocco")
 ALFABETO_CODICE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-GETTONE_VALIDO = re.compile(r"^[a-f0-9]{32}$")
 NOMI_WEB = ("richiesta.json", "conferma.json", "stato.json", "visto.json")
 DIMENSIONE_MASSIMA = 65536
 
@@ -166,10 +165,7 @@ def comando_stampa(rapporto_file, cartella, lingua):
         for riga in righe_errore(rapporto.get("errore") or {}, t):
             print(f"  {rosso}{riga}{normale}")
     else:
-        chiave = "rapporto.esito." + str(rapporto.get("esito"))
-        if rapporto.get("esito") != "blocco" and rapporto.get("modalita") == "in_uso":
-            chiave = "rapporto.esito.in_uso"
-        print("  " + t(chiave))
+        print("  " + t("rapporto.esito." + str(rapporto.get("esito"))))
     print()
     return 0
 
@@ -254,108 +250,7 @@ def comando_dominio_valido(dominio):
     return 0 if ammesso else 1
 
 
-# ---------------------------------------------------------------- accettazione dell'avviso
-
-def comando_impronta_testo():
-    print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())
-    return 0
-
-
-def comando_accettazione(destinazione, origine, lingua, impronta_avviso, impronta_elenco, modalita, modifiche, versione, *extra):
-    # chi, quando, cosa ha letto e cosa ha accettato: resta sul server dell'utente, nessuno lo spedisce altrove
-    aggiunte = dict(c.split("=", 1) for c in extra if "=" in c)
-    dati = {
-        "versione_avviso": 1,
-        "versione_liberanos": versione,
-        "origine": origine,
-        "lingua": lingua,
-        "quando": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        "impronta_avviso": impronta_avviso,
-        "impronta_elenco_modifiche": impronta_elenco,
-        "modalita": modalita,
-        "modifiche": [m for m in modifiche.split(",") if m],
-        "conferme": ["avviso", "elenco_modifiche"],
-        "parola_digitata": True,
-    }
-    dati.update({k: v[:200] for k, v in aggiunte.items()})
-    scrivi_atomico(destinazione, dati, 0o600)
-    return 0
-
-
-# ---------------------------------------------------------------- cartella web (dati scritti da PHP, quindi non fidati)
-
-def apri_cartella_dati(cartella, gettone):
-    # la cartella web appartiene all'utente del sito: niente collegamenti simbolici, solo descrittori aperti
-    if not GETTONE_VALIDO.match(gettone):
-        raise ValueError("gettone non valido")
-    radice = os.open(os.path.realpath(cartella), os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        nome = ".liberanos-" + hashlib.sha256(gettone.encode()).hexdigest()[:24]
-        return os.open(nome, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=radice)
-    finally:
-        os.close(radice)
-
-
-def comando_web_leggi(cartella, gettone, nome):
-    if nome not in NOMI_WEB:
-        return 2
-    try:
-        dati_fd = apri_cartella_dati(cartella, gettone)
-    except (OSError, ValueError):
-        return 1
-    try:
-        descrittore = os.open(nome, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dati_fd)
-    except OSError:
-        os.close(dati_fd)
-        return 1
-    try:
-        informazioni = os.fstat(descrittore)
-        if not (informazioni.st_mode & 0o170000 == 0o100000) or informazioni.st_size > DIMENSIONE_MASSIMA:
-            return 1
-        contenuto = os.read(descrittore, DIMENSIONE_MASSIMA)
-        dati = json.loads(contenuto.decode("utf-8"))
-        if not isinstance(dati, dict):
-            return 1
-        print(json.dumps(dati, ensure_ascii=False))
-        return 0
-    except (OSError, ValueError, UnicodeDecodeError):
-        return 1
-    finally:
-        os.close(descrittore)
-        os.close(dati_fd)
-
-
-def comando_web_scrivi(cartella, gettone, nome):
-    # file nuovo + rename dentro la stessa cartella aperta: un link messo lì da altri non viene seguito
-    if nome not in NOMI_WEB:
-        return 2
-    try:
-        dati = json.loads(sys.stdin.read())
-        dati_fd = apri_cartella_dati(cartella, gettone)
-    except (OSError, ValueError):
-        return 1
-    provvisorio = f".{nome}.{os.getpid()}.{secrets.token_hex(4)}"
-    try:
-        proprietario = os.fstat(dati_fd)
-        descrittore = os.open(provvisorio, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dati_fd)
-        with os.fdopen(descrittore, "w", encoding="utf-8") as file:
-            os.fchown(file.fileno(), proprietario.st_uid, proprietario.st_gid)
-            os.fchmod(file.fileno(), 0o644)
-            json.dump(dati, file, ensure_ascii=False)
-        os.rename(provvisorio, nome, src_dir_fd=dati_fd, dst_dir_fd=dati_fd)
-        return 0
-    except OSError:
-        try:
-            os.unlink(provvisorio, dir_fd=dati_fd)
-        except OSError:
-            pass
-        return 1
-    finally:
-        os.close(dati_fd)
-
-
-NOMI_CARTELLA_WEB = {"index.php", "impostazioni.php", "installa.js", "liberanos.css", "icona-liberanos.png", "favicon.ico", "lingue"}
-
+# ------------------------------------------------------------------ installazione della chat (lato root)
 
 def apri_senza_collegamenti(percorso):
     # si scende da "/" un componente alla volta senza mai seguire collegamenti: nessuno può deviare il percorso a metà
@@ -373,60 +268,6 @@ def apri_senza_collegamenti(percorso):
         raise
 
 
-def svuota(cartella_fd, profondita):
-    # file e cartelle normali soltanto; un collegamento si toglie come voce, il suo bersaglio non si tocca
-    if profondita > 3:
-        raise OSError("troppo profonda")
-    for voce in os.listdir(cartella_fd):
-        informazioni = os.stat(voce, dir_fd=cartella_fd, follow_symlinks=False)
-        if informazioni.st_mode & 0o170000 == 0o040000:
-            figlia = os.open(voce, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=cartella_fd)
-            try:
-                svuota(figlia, profondita + 1)
-            finally:
-                os.close(figlia)
-            os.rmdir(voce, dir_fd=cartella_fd)
-        else:
-            os.unlink(voce, dir_fd=cartella_fd)
-
-
-def comando_web_rimuovi(cartella):
-    # si rimuove solo una cartella che contiene esclusivamente i file di Liberanos: mai la radice di un sito per sbaglio
-    percorso = os.path.realpath(cartella)
-    if percorso in ("/", "") or percorso.count("/") < 2:
-        return 1
-    try:
-        genitore, cartella_fd, nome = apri_senza_collegamenti(percorso)
-    except OSError:
-        return 1
-    try:
-        voci = os.listdir(cartella_fd)
-        estranee = [v for v in voci if v not in NOMI_CARTELLA_WEB and not v.startswith(".liberanos-")
-                    and not re.fullmatch(r"liberanos-[a-z0-9]{8}\.txt", v)]
-        if estranee or "index.php" not in voci:
-            return 3
-        descrittore = os.open("index.php", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=cartella_fd)
-        with os.fdopen(descrittore, "rb") as file:
-            if b"LIBERANOS-CARTELLA-WEB" not in file.read(4096):
-                return 3
-        svuota(cartella_fd, 0)
-        os.rmdir(nome, dir_fd=genitore)
-        return 0
-    except OSError:
-        return 1
-    finally:
-        os.close(cartella_fd)
-        os.close(genitore)
-
-
-def comando_web_proprietario(cartella):
-    # utente proprietario della cartella web: la cancellazione finale la fa lui, non root
-    informazioni = os.stat(os.path.realpath(cartella))
-    print(f"{informazioni.st_uid}:{informazioni.st_gid}")
-    return 0
-
-
-# ------------------------------------------------------------------ installazione della chat (lato root)
 
 NOMI_PROCEDURA = ("procedura.json", "segreti.json", "logo.png", "logo.jpg", "logo.webp", "logo.svg")
 MASSIMO_PROCEDURA = 1024 * 1024
@@ -720,12 +561,6 @@ COMANDI = {
     "porta_libera": (comando_porta_libera, 2, 2),
     "risolve": (comando_risolve, 1, 1),
     "dominio_valido": (comando_dominio_valido, 1, 1),
-    "impronta_testo": (comando_impronta_testo, 0, 0),
-    "accettazione": (comando_accettazione, 8, None),
-    "web_leggi": (comando_web_leggi, 3, 3),
-    "web_scrivi": (comando_web_scrivi, 3, 3),
-    "web_proprietario": (comando_web_proprietario, 1, 1),
-    "web_rimuovi": (comando_web_rimuovi, 1, 1),
     "prendi_procedura": (comando_prendi_procedura, 2, 2),
     "ripulisci_segreti": (comando_ripulisci_segreti, 1, 1),
     "segreto": (comando_segreto, 2, 2),

@@ -8,8 +8,6 @@ export LC_ALL=C
 readonly VERSIONE_CONTROLLO=1
 readonly RAM_COMPLETA_MB=3500
 readonly RAM_LEGGERA_MB=1900
-readonly RAM_LIBERA_COMPLETA_MB=2600
-readonly RAM_LIBERA_LEGGERA_MB=1700
 readonly DISCO_COMPLETO_GB=25
 readonly DISCO_LEGGERO_GB=15
 readonly VELOCITA_DISCO_MINIMA_MB=40
@@ -33,6 +31,9 @@ CONTAINER_PRESENTI=0
 STRUTTURA_NGINX=""
 INDIRIZZO_PUBBLICO=""
 IPV6_IN_ASCOLTO=0
+DATABASE=""
+ALTRI_SERVIZI=""
+CONTENUTI_WEB=""
 
 testo_json() {
   # 25/12/2026 - only short strings we build ourselves pass here, but escape anyway
@@ -136,11 +137,40 @@ rileva_uso() {
   if command -v docker >/dev/null 2>&1 && [ -n "$(con_limite 15 docker ps -aq 2>/dev/null | head -1)" ]; then
     CONTAINER_PRESENTI=1
   fi
-  if [ "$SERVER_WEB" != "nessuno" ] || [ "$CONTAINER_PRESENTI" -eq 1 ] || [ -n "$PANNELLO" ]; then
+  rileva_altro
+  if [ "$SERVER_WEB" != "nessuno" ] || [ "$CONTAINER_PRESENTI" -eq 1 ] || [ -n "$PANNELLO" ] \
+    || [ -n "$DATABASE" ] || [ -n "$ALTRI_SERVIZI" ] || [ -n "$CONTENUTI_WEB" ]; then
     MODALITA="in_uso"
   fi
   if [ "$SERVER_WEB" = "nginx" ]; then
     rileva_struttura_nginx
+  fi
+}
+
+rileva_altro() {
+  # 01/01/2027 - database, servizi in ascolto verso l'esterno e pagine in /var/www: un server appena creato ha solo ssh
+  local BINARIO PERCORSO
+  for BINARIO in mysqld mariadbd mongod redis-server; do
+    command -v "$BINARIO" >/dev/null 2>&1 && DATABASE="${DATABASE:+$DATABASE }$BINARIO"
+  done
+  for PERCORSO in /var/lib/mysql /var/lib/postgresql /var/lib/mongodb; do
+    [ -d "$PERCORSO" ] && [ -n "$(ls -A "$PERCORSO" 2>/dev/null)" ] && DATABASE="${DATABASE:+$DATABASE }$PERCORSO"
+  done
+  if command -v ss >/dev/null 2>&1; then
+    ALTRI_SERVIZI="$(con_limite 10 ss -Htlnp 2>/dev/null | togli_pagina_rapporto | awk '
+      {
+        locale = $4
+        if (locale ~ /^(127\.|\[::1\]|\[::ffff:127\.)/ || locale ~ /%lo:/) next
+        porta = locale; sub(/.*:/, "", porta)
+        if (porta == "22" || porta == "80" || porta == "443") next
+        programma = "?"
+        if (match($0, /users:\(\("[^"]*"/)) programma = substr($0, RSTART + 9, RLENGTH - 10)
+        if (programma == "sshd") next
+        print programma ":" porta
+      }' | sort -u | tr '\n' ' ' | sed 's/ $//')"
+  fi
+  if [ -d /var/www ] && [ -n "$(find /var/www -mindepth 1 -type f ! -name index.nginx-debian.html ! -path /var/www/html/index.html 2>/dev/null | head -1)" ]; then
+    CONTENUTI_WEB="/var/www"
   fi
 }
 
@@ -240,23 +270,9 @@ controlla_processore() {
 }
 
 controlla_memoria() {
-  # su un server già al lavoro conta la memoria libera, non quella totale: gli altri servizi la stanno usando
-  local KILOBYTE LIBERA_KB LIBERA_MB
+  local KILOBYTE
   KILOBYTE="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null)"
   MEMORIA_MB=$(( ${KILOBYTE:-0} / 1024 ))
-  if [ "$MODALITA" = "in_uso" ]; then
-    LIBERA_KB="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null)"
-    LIBERA_MB=$(( ${LIBERA_KB:-0} / 1024 ))
-    if [ "$LIBERA_MB" -ge "$RAM_LIBERA_COMPLETA_MB" ]; then
-      registra_voce memoria ok controllo.memoria.libera_ok "mb=$LIBERA_MB" "totale=$MEMORIA_MB"
-    elif [ "$LIBERA_MB" -ge "$RAM_LIBERA_LEGGERA_MB" ]; then
-      CODICE_POSSIBILE=0
-      registra_voce memoria adatta controllo.memoria.libera_leggera "mb=$LIBERA_MB" "totale=$MEMORIA_MB"
-    else
-      registra_voce memoria blocco controllo.memoria.libera_blocco "mb=$LIBERA_MB" "minimo=$RAM_LIBERA_LEGGERA_MB"
-    fi
-    return 0
-  fi
   if [ "$MEMORIA_MB" -ge "$RAM_COMPLETA_MB" ]; then
     registra_voce memoria ok controllo.memoria.ok "mb=$MEMORIA_MB"
   elif [ "$MEMORIA_MB" -ge "$RAM_LEGGERA_MB" ]; then
@@ -280,17 +296,17 @@ controlla_disco() {
 }
 
 controlla_server_vergine() {
-  # vuoto: si procede. Già in uso con nginx o senza server web: si può, con l'avviso. Pannelli e altri server web: no
-  if [ -n "$PANNELLO" ]; then
-    registra_voce vergine blocco controllo.vergine.pannello "percorso=$PANNELLO"
-  elif [ "$SERVER_WEB" = "altro" ]; then
-    registra_voce vergine blocco controllo.vergine.altro_server_web "programma=$PROGRAMMA_WEB"
-  elif [ "$SERVER_WEB" = "nginx" ] && [ "$STRUTTURA_NGINX" = "ignota" ]; then
-    registra_voce vergine blocco controllo.vergine.nginx_ignoto
-  elif [ "$SERVER_WEB" = "nginx" ]; then
-    registra_voce vergine adatta controllo.vergine.in_uso_nginx
-  elif [ "$CONTAINER_PRESENTI" -eq 1 ]; then
-    registra_voce vergine adatta controllo.vergine.in_uso_container
+  # Liberanos si installa solo su un server appena creato: qualsiasi cosa già al lavoro ferma la procedura qui
+  local TROVATI=""
+  [ -n "$PANNELLO" ] && TROVATI="$PANNELLO"
+  [ "$SERVER_WEB" != "nessuno" ] && TROVATI="${TROVATI:+$TROVATI, }${PROGRAMMA_WEB:-server web}"
+  [ "$CONTAINER_PRESENTI" -eq 1 ] && TROVATI="${TROVATI:+$TROVATI, }container Docker"
+  command -v docker >/dev/null 2>&1 && [ "$CONTAINER_PRESENTI" -eq 0 ] && TROVATI="${TROVATI:+$TROVATI, }Docker"
+  [ -n "$DATABASE" ] && TROVATI="${TROVATI:+$TROVATI, }${DATABASE// /, }"
+  [ -n "$ALTRI_SERVIZI" ] && TROVATI="${TROVATI:+$TROVATI, }${ALTRI_SERVIZI// /, }"
+  [ -n "$CONTENUTI_WEB" ] && TROVATI="${TROVATI:+$TROVATI, }$CONTENUTI_WEB"
+  if [ -n "$TROVATI" ]; then
+    registra_voce vergine blocco controllo.vergine.non_vuoto "trovati=$TROVATI"
   else
     registra_voce vergine ok controllo.vergine.ok
   fi
@@ -382,8 +398,6 @@ controlla_ora() {
   SINCRONIZZATA="$(con_limite 10 timedatectl show -p NTPSynchronized --value 2>/dev/null || echo no)"
   if [ "$SINCRONIZZATA" = "yes" ]; then
     registra_voce ora ok controllo.ora.ok
-  elif [ "$MODALITA" = "in_uso" ]; then
-    registra_voce ora adatta controllo.ora.adatta_in_uso
   else
     registra_voce ora adatta controllo.ora.adatta
   fi
@@ -394,8 +408,6 @@ controlla_swap() {
   SWAP_MB="$(awk '/^SwapTotal:/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null)"
   if [ "${SWAP_MB:-0}" -ge 1024 ]; then
     registra_voce swap ok controllo.swap.ok "mb=$SWAP_MB"
-  elif [ "$MODALITA" = "in_uso" ]; then
-    registra_voce swap adatta controllo.swap.adatta_in_uso
   else
     registra_voce swap adatta controllo.swap.adatta
   fi

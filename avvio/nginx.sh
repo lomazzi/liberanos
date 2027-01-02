@@ -1,7 +1,7 @@
 # Liberanos - realizzata da Lomazzi Federico 12/2026
 # Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
 #
-# Server già in uso con nginx: un solo file nostro, provato prima di ricaricare, tolto se qualcosa non va.
+# Il file nginx della chat: provato prima di ricaricare, tolto se qualcosa non va.
 # shellcheck shell=bash
 
 FILE_NGINX=""
@@ -17,13 +17,6 @@ percorsi_nginx() {
         FILE_NGINX="/etc/nginx/conf.d/liberanos-$DOMINIO.conf"
         COLLEGAMENTO_NGINX=""
     fi
-}
-
-nome_gia_servito() {
-    # se il sottodominio è già di un altro sito, non lo si tocca
-    local DOMINIO="$1" CONFIGURAZIONE
-    CONFIGURAZIONE="$(nginx -T 2>/dev/null | grep -v "^# configuration file $FILE_NGINX:" )"
-    grep -Eq "^[[:space:]]*server_name[^;]*[[:space:]]${DOMINIO//./\\.}([[:space:]]|;)" <<< "$CONFIGURAZIONE"
 }
 
 ricarica_nginx() {
@@ -75,59 +68,6 @@ ripristina_nginx() {
         rm -f -- "$FILE_NGINX"
         [ -z "$COLLEGAMENTO_NGINX" ] || rm -f -- "$COLLEGAMENTO_NGINX"
     fi
-}
-
-contenuto_nginx() {
-    # fase "acme": solo la verifica di Let's Encrypt e il rimando a https. Fase "completa": anche il 443 verso il servizio locale
-    local FASE="$1" DOMINIO="$2" PORTA_LOCALE="$3" IPV6="$4" ASCOLTO_80="listen 80;" ASCOLTO_443="listen 443 ssl;"
-    if [ "$IPV6" = "si" ]; then
-        ASCOLTO_80=$'listen 80;\n    listen [::]:80;'
-        ASCOLTO_443=$'listen 443 ssl;\n    listen [::]:443 ssl;'
-    fi
-    cat <<NGINX
-# Liberanos - file creato dalla procedura il $(date '+%d/%m/%Y %H:%M'); il disinstallatore lo rimuove.
-# Serve solo $DOMINIO: gli altri siti di questo server non sono toccati.
-
-server {
-    $ASCOLTO_80
-    server_name $DOMINIO;
-    server_tokens off;
-
-    location ^~ /.well-known/acme-challenge/ {
-        root $CARTELLA_ACME;
-        default_type text/plain;
-    }
-
-    location / {
-        return 301 https://\$host\$request_uri;
-    }
-}
-NGINX
-    [ "$FASE" = "completa" ] || return 0
-    cat <<NGINX
-
-server {
-    $ASCOLTO_443
-    server_name $DOMINIO;
-    server_tokens off;
-
-    ssl_certificate $CERTIFICATO_FILE;
-    ssl_certificate_key $CHIAVE_FILE;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_session_cache shared:liberanos_ssl:2m;
-
-    client_max_body_size 1m;
-
-    location / {
-        proxy_pass http://127.0.0.1:$PORTA_LOCALE;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_read_timeout 120s;
-    }
-}
-NGINX
 }
 
 tipo_icona() {

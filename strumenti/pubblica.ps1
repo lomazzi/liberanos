@@ -179,7 +179,7 @@ function Prepara-Chiave {
 }
 
 function Imposta-Origine {
-    # repository e versione dentro scarica.sh, poi la sua impronta nella pagina della riga e nella cartella web
+    # repository e versione dentro scarica.sh, poi la sua impronta nella pagina della riga
     $scarica = Join-Path $Radice 'avvio\scarica.sh'
     $testo = Leggi $scarica
     $testo = [regex]::Replace($testo, '(?m)^REPOSITORY=".*"$', "REPOSITORY=`"$Repository`"")
@@ -189,8 +189,6 @@ function Imposta-Origine {
     $url = "https://github.com/$Repository/releases/download/v$($script:Versione)/scarica.sh"
     Scrivi (Join-Path $Radice 'pagina\riga\impostazioni.js') ("/* Generato da strumenti/crea_rilascio.sh - non modificare a mano */`n" +
         "'use strict';`nconst LIBERANOS_RILASCIO = { versione: '$($script:Versione)', indirizzo: '$url', impronta: '$($script:Impronta)' };`n")
-    Scrivi (Join-Path $Radice 'cartella-web\liberanos-installa\impostazioni.php') ("<?php`n/* Generato da strumenti/crea_rilascio.sh - non modificare a mano */`n" +
-        "return ['versione' => '$($script:Versione)', 'indirizzo' => '$url', 'impronta' => '$($script:Impronta)'];`n")
     Fatto "scarica.sh per $Repository v$($script:Versione), impronta $($script:Impronta.Substring(0, 16))..."
 }
 
@@ -222,8 +220,8 @@ function Prepara-Pagine {
 }
 
 function Impacchetta {
-    # stesso contenuto del rilascio fatto da Linux: pacchetto .tar.gz, cartella web in .zip, scarica.sh
-    Annuncia 'Preparo pacchetto e cartella web'
+    # stesso contenuto del rilascio fatto da Linux: pacchetto .tar.gz e scarica.sh
+    Annuncia 'Preparo il pacchetto'
     $lavoro = Join-Path ([IO.Path]::GetTempPath()) ("liberanos-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
     $nome = "liberanos-$($script:Versione)"
     $base = Join-Path $lavoro $nome
@@ -237,12 +235,6 @@ function Impacchetta {
         if ($relativo -notmatch $esclusi) {
             Copia-File $_.FullName (Join-Path $base $relativo)
         }
-    }
-    $web = Join-Path $base 'cartella-web\liberanos-installa'
-    Get-ChildItem -LiteralPath (Join-Path $Radice 'lingue') -Filter '*.json' -File |
-        ForEach-Object { Copia-File $_.FullName (Join-Path $web "lingue\$($_.Name)") }
-    foreach ($file in 'liberanos.css', 'icona-liberanos.png', 'favicon.ico') {
-        Copia-File (Join-Path $Radice "pagina\comune\$file") (Join-Path $web $file)
     }
     # tar di Git (GNU): proprietario root e ordine fisso; la compressione la fa .NET, senza data nell'intestazione
     $tarFile = Join-Path $lavoro "$nome.tar"
@@ -260,24 +252,14 @@ function Impacchetta {
     $gzip.Dispose()
     $uscitaGz.Dispose()
     $ingresso.Dispose()
-    # zip con separatori "/" (quelli di Windows li rovinerebbero su Linux)
-    $zip = [IO.Compression.ZipFile]::Open((Join-Path $Uscita "liberanos-installa-$($script:Versione).zip"), 'Create')
-    try {
-        Get-ChildItem -LiteralPath $web -Recurse -File | ForEach-Object {
-            $voce = 'liberanos-installa/' + $_.FullName.Substring($web.Length).TrimStart('\', '/').Replace('\', '/')
-            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $voce, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
-        }
-    } finally {
-        $zip.Dispose()
-    }
     Copia-File (Join-Path $Radice 'avvio\scarica.sh') (Join-Path $Uscita 'scarica.sh')
     Remove-Item -LiteralPath $lavoro -Recurse -Force
-    Fatto 'Pacchetto, cartella web e scarica.sh in dist\'
+    Fatto 'Pacchetto e scarica.sh in dist\'
 }
 
 function Firma {
     # SHA256SUMS con fine riga LF, firmato Ed25519 e subito riverificato con la chiave pubblica
-    $nomi = @("liberanos-$($script:Versione).tar.gz", "liberanos-installa-$($script:Versione).zip", 'scarica.sh')
+    $nomi = @("liberanos-$($script:Versione).tar.gz", 'scarica.sh')
     $righe = foreach ($n in $nomi) { "$(Impronta (Join-Path $Uscita $n))  $n" }
     $somme = Join-Path $Uscita 'SHA256SUMS'
     Scrivi $somme (($righe -join "`n") + "`n")

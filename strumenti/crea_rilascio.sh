@@ -2,7 +2,7 @@
 # Liberanos - realizzata da Lomazzi Federico 12/2026
 # Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
 #
-# Prepara un rilascio firmato in dist/: pacchetto, cartella web, scarica.sh, SHA256SUMS e firma.
+# Prepara un rilascio firmato in dist/: pacchetto, scarica.sh, SHA256SUMS e firma.
 # uso: bash strumenti/crea_rilascio.sh UTENTE/REPOSITORY [chiave privata, predefinito ~/.liberanos/firma.pem]
 
 set -euo pipefail
@@ -23,7 +23,7 @@ controlla() {
 }
 
 imposta_origine() {
-    # repository e versione dentro scarica.sh, poi la sua impronta nella pagina della riga e nella cartella web
+    # repository e versione dentro scarica.sh, poi la sua impronta nella pagina della riga
     local IMPRONTA URL
     sed -i -E "s#^REPOSITORY=\".*\"#REPOSITORY=\"$REPOSITORY\"#; s#^VERSIONE=\".*\"#VERSIONE=\"$VERSIONE\"#" "$RADICE/avvio/scarica.sh"
     IMPRONTA="$(sha256sum "$RADICE/avvio/scarica.sh" | cut -d' ' -f1)"
@@ -33,11 +33,6 @@ imposta_origine() {
 'use strict';
 const LIBERANOS_RILASCIO = { versione: '$VERSIONE', indirizzo: '$URL', impronta: '$IMPRONTA' };
 JS
-    cat > "$RADICE/cartella-web/liberanos-installa/impostazioni.php" <<PHP
-<?php
-/* Generato da strumenti/crea_rilascio.sh - non modificare a mano */
-return ['versione' => '$VERSIONE', 'indirizzo' => '$URL', 'impronta' => '$IMPRONTA'];
-PHP
 }
 
 prepara_pagine() {
@@ -61,18 +56,13 @@ impacchetta() {
     install -d "$USCITA"
     install -d "$LAVORO/liberanos-$VERSIONE"
     tar -C "$RADICE" --exclude=./dist --exclude=./docs --exclude=./.git --exclude='__pycache__' -cf - . | tar -C "$LAVORO/liberanos-$VERSIONE" -xf -
-    install -d "$LAVORO/liberanos-$VERSIONE/cartella-web/liberanos-installa/lingue"
-    cp -- "$RADICE"/lingue/*.json "$LAVORO/liberanos-$VERSIONE/cartella-web/liberanos-installa/lingue/"
-    cp -- "$RADICE/pagina/comune/liberanos.css" "$RADICE/pagina/comune/icona-liberanos.png" "$RADICE/pagina/comune/favicon.ico" \
-        "$LAVORO/liberanos-$VERSIONE/cartella-web/liberanos-installa/"
     tar -czf "$USCITA/liberanos-$VERSIONE.tar.gz" --owner=0 --group=0 --numeric-owner --sort=name -C "$LAVORO" "liberanos-$VERSIONE"
-    (cd "$LAVORO/liberanos-$VERSIONE/cartella-web" && zip -qr "$USCITA/liberanos-installa-$VERSIONE.zip" liberanos-installa)
     cp -- "$RADICE/avvio/scarica.sh" "$USCITA/scarica.sh"
     rm -rf -- "$LAVORO"
 }
 
 firma() {
-    (cd "$USCITA" && sha256sum "liberanos-$VERSIONE.tar.gz" "liberanos-installa-$VERSIONE.zip" scarica.sh > SHA256SUMS)
+    (cd "$USCITA" && sha256sum "liberanos-$VERSIONE.tar.gz" scarica.sh > SHA256SUMS)
     openssl pkeyutl -sign -inkey "$PRIVATA" -rawin -in "$USCITA/SHA256SUMS" -out "$USCITA/SHA256SUMS.sig"
     openssl pkeyutl -verify -pubin -inkey "$RADICE/avvio/chiave_pubblica.pem" -rawin -in "$USCITA/SHA256SUMS" -sigfile "$USCITA/SHA256SUMS.sig" >/dev/null
 }

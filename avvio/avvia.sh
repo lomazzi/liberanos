@@ -3,12 +3,10 @@
 # Licenza PolyForm Noncommercial 1.0.0 - vedi LICENSE nella radice del progetto
 #
 # Punto di partenza di Liberanos, da eseguire come root.
-#   server vuoto ............ dalla riga "user data" del fornitore o dalla console
-#   server già in uso ....... dalla console (avviso, due conferme, parola) o dalla cartella web
+#   solo server vuoti, appena creati: dalla riga "user data" del fornitore o dalla console
 # Finché il controllo non è superato, sul disco non si scrive nulla: tutto resta in /run (RAM).
 #
 # uso: avvia.sh [--lingua it|en|fr|de] [--solo-controllo] [--durata MINUTI]
-#               [--cartella-web PERCORSO --gettone GETTONE]
 
 set -uo pipefail
 export LC_ALL=C
@@ -24,15 +22,11 @@ source "$RADICE_PACCHETTO/avvio/sorveglia.sh"
 source "$RADICE_PACCHETTO/avvio/certificato.sh"
 # shellcheck source=avvio/nginx.sh
 source "$RADICE_PACCHETTO/avvio/nginx.sh"
-# shellcheck source=avvio/consenso.sh
-source "$RADICE_PACCHETTO/avvio/consenso.sh"
 # shellcheck source=avvio/servizio.sh
 source "$RADICE_PACCHETTO/avvio/servizio.sh"
 
 SOLO_CONTROLLO=0
 DURATA_RAPPORTO=120
-CARTELLA_WEB=""
-GETTONE=""
 CODICE_ACCESSO=""
 CODICE_GENERATO=0
 DOMINIO_SCELTO=""
@@ -48,9 +42,7 @@ leggi_opzioni() {
             --lingua) LINGUA="${2:-it}"; shift 2 ;;
             --solo-controllo) SOLO_CONTROLLO=1; shift ;;
             --durata) DURATA_RAPPORTO="${2:-120}"; shift 2 ;;
-            --cartella-web) CARTELLA_WEB="${2:-}"; shift 2 ;;
-            --gettone) GETTONE="${2:-}"; shift 2 ;;
-            -h|--aiuto|--help) sed -n '4,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+            -h|--aiuto|--help) sed -n '4,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
             *) echo "opzione sconosciuta: $1" >&2; exit 2 ;;
         esac
     done
@@ -58,12 +50,6 @@ leggi_opzioni() {
         LINGUA="it"
     fi
     case "$DURATA_RAPPORTO" in ''|*[!0-9]*) DURATA_RAPPORTO=120 ;; esac
-    if [ -n "$CARTELLA_WEB" ] || [ -n "$GETTONE" ]; then
-        if [ -z "$CARTELLA_WEB" ] || ! [[ "$GETTONE" =~ ^[a-f0-9]{32}$ ]] || [ "${CARTELLA_WEB:0:1}" != "/" ]; then
-            echo "--cartella-web richiede un percorso assoluto e --gettone un codice di 32 caratteri esadecimali" >&2
-            exit 2
-        fi
-    fi
 }
 
 controlla_premesse() {
@@ -86,7 +72,7 @@ prepara_lavoro() {
     : > "$CARTELLA_LAVORO/avvio.log"
     chmod 0600 "$CARTELLA_LAVORO/avvio.log"
     rm -f -- "$CARTELLA_LAVORO/stato/procedura.json" "$CARTELLA_LAVORO/modifiche.log"
-    annota "Liberanos $VERSIONE_LIBERANOS avviato (lingua $LINGUA${CARTELLA_WEB:+, cartella web $CARTELLA_WEB})"
+    annota "Liberanos $VERSIONE_LIBERANOS avviato (lingua $LINGUA)"
     assembla_web "$CARTELLA_LAVORO/web"
 }
 
@@ -103,10 +89,8 @@ assembla_web() {
 }
 
 imposta_codice() {
-    # cartella web: il codice è il gettone. Riga user data: quello scelto dall'utente. Altrimenti se ne genera uno.
-    if [ -n "$CARTELLA_WEB" ]; then
-        CODICE_ACCESSO="$GETTONE"
-    elif [ -n "${LIBERANOS_CODICE:-}" ] && [ "$(printf '%s' "$LIBERANOS_CODICE" | tr -dc 'A-Za-z0-9' | wc -c)" -ge 10 ]; then
+    # riga user data: il codice scelto dall'utente. Altrimenti se ne genera uno.
+    if [ -n "${LIBERANOS_CODICE:-}" ] && [ "$(printf '%s' "$LIBERANOS_CODICE" | tr -dc 'A-Za-z0-9' | wc -c)" -ge 10 ]; then
         CODICE_ACCESSO="$LIBERANOS_CODICE"
     else
         CODICE_ACCESSO="$(aiuto_python genera_codice)"
@@ -144,37 +128,13 @@ indirizzo_locale() {
     ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}'
 }
 
-leggi_richiesta_web() {
-    # la richiesta l'ha scritta la pagina PHP: si legge come dato, si controlla, si copia in RAM
-    local RICHIESTA
-    if ! RICHIESTA="$(aiuto_python web_leggi "$CARTELLA_WEB" "$GETTONE" richiesta.json)"; then
-        dice_errore avvio.web.richiesta_non_valida
-        exit 1
-    fi
-    if ! python3 -I - "$RICHIESTA" <<'PYTHON'
-import json, sys, time
-dati = json.loads(sys.argv[1])
-ok = dati.get("versione") == 1 and dati.get("conferma1") is True and isinstance(dati.get("conferma1_quando"), int) \
-    and time.time() - 7200 < dati["conferma1_quando"] <= time.time() + 60
-sys.exit(0 if ok else 1)
-PYTHON
-    then
-        dice_errore avvio.web.richiesta_non_valida
-        exit 1
-    fi
-    printf '%s\n' "$RICHIESTA" > "$CARTELLA_LAVORO/richiesta.json"
-    chmod 0600 "$CARTELLA_LAVORO/richiesta.json"
-    local LINGUA_RICHIESTA
-    LINGUA_RICHIESTA="$(aiuto_python campo "$CARTELLA_LAVORO/richiesta.json" lingua)"
-    if [[ "$LINGUA_RICHIESTA" =~ ^[a-z]{2,3}(-[A-Za-z]{2,4})?$ ]] && [ -f "$RADICE_PACCHETTO/lingue/$LINGUA_RICHIESTA.json" ]; then
-        LINGUA="$LINGUA_RICHIESTA"
-    fi
-}
 
 # ------------------------------------------------------------------ fine del controllo
 
 fine_bloccata() {
-    scrivi_stato_web bloccato
+    if [ "$(valore_rapporto modalita)" != "vuoto" ]; then
+        dice comune.solo_server_vuoti
+    fi
     dice avvio.ripeti "comando=bash $RADICE_PACCHETTO/avvio/avvia.sh"
     if [ -n "$PID_RAPPORTO" ]; then
         dice avvio.rapporto_resta "minuti=$DURATA_RAPPORTO"
@@ -265,111 +225,21 @@ passa_a_https() {
     avvia_servizio cifrato
 }
 
-percorso_nginx() {
-    # server con nginx: un file per il sottodominio, certificato sul dominio, servizio solo su 127.0.0.1
-    local PORTA_LOCALE STRUTTURA IPV6
-    STRUTTURA="$(valore_rapporto dettagli.struttura_nginx)"
-    IPV6="$(valore_rapporto dettagli.ipv6_80)"
-    percorsi_nginx "$DOMINIO_SCELTO" "$STRUTTURA"
-    PORTA_LOCALE="$(aiuto_python porta_libera 47100 47199)" || { dice_errore avvio.nessuna_porta; exit 1; }
-    con_rotellina avvio.certbot -- installa_certbot || { ULTIMO_ERRORE_CERTIFICATO="certbot"; errore_certificato; }
-    prepara_acme
-    if ! con_rotellina avvio.nginx "dominio=$DOMINIO_SCELTO" -- applica_nginx "$(contenuto_nginx acme "$DOMINIO_SCELTO" "$PORTA_LOCALE" "$IPV6")"; then
-        dice_errore avvio.nginx_fallito "registro=$CARTELLA_REGISTRI/nginx.log"
-        scrivi_stato_web errore "" nginx
-        exit 1
-    fi
-    scrivi_stato_web certificato
-    dice avvio.letsencrypt
-    local RICARICA="systemctl reload nginx"
-    systemd_attivo || RICARICA="nginx -s reload"
-    con_rotellina avvio.certificato "nome=$DOMINIO_SCELTO" -- richiedi_certificato dominio "$DOMINIO_SCELTO" "$RICARICA" || errore_certificato
-    con_rotellina avvio.servizio -- avvia_servizio "locale:$PORTA_LOCALE"
-    if ! con_rotellina avvio.nginx_completa "dominio=$DOMINIO_SCELTO" -- applica_nginx "$(contenuto_nginx completa "$DOMINIO_SCELTO" "$PORTA_LOCALE" "$IPV6")"; then
-        dice_errore avvio.nginx_fallito "registro=$CARTELLA_REGISTRI/nginx.log"
-        scrivi_stato_web errore "" nginx
-        exit 1
-    fi
-    INDIRIZZO_PROCEDURA="https://$DOMINIO_SCELTO/benvenuto/"
-}
 
-chiedi_dominio() {
-    # dal terminale: sottodominio valido, che punta a questo server e che nessun altro sito usa già
-    local RISPOSTA TENTATIVI=5
-    while [ "$TENTATIVI" -gt 0 ]; do
-        printf '\n'
-        read -r -p "  $(traduci avvio.dominio.chiedi) " RISPOSTA < /dev/tty
-        RISPOSTA="$(printf '%s' "$RISPOSTA" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
-        if verifica_dominio "$RISPOSTA"; then
-            DOMINIO_SCELTO="$RISPOSTA"
-            return 0
-        fi
-        TENTATIVI=$((TENTATIVI - 1))
-    done
-    dice_errore avvio.dominio.tentativi
-    return 1
-}
 
-verifica_dominio() {
-    local DOMINIO="$1" TROVATI INDIRIZZO STRUTTURA
-    if ! aiuto_python dominio_valido "$DOMINIO"; then
-        dice_errore avvio.dominio.non_valido
-        return 1
-    fi
-    INDIRIZZO="$(valore_rapporto dettagli.indirizzo)"
-    TROVATI="$(aiuto_python risolve "$DOMINIO" | tr '\n' ' ' | sed 's/ $//')"
-    if [ -z "$TROVATI" ]; then
-        dice_errore avvio.dominio.non_risolve "dominio=$DOMINIO" "indirizzo=$INDIRIZZO"
-        return 1
-    fi
-    if ! grep -qw -- "$INDIRIZZO" <<< "$TROVATI"; then
-        dice_errore avvio.dominio.non_punta "dominio=$DOMINIO" "trovati=$TROVATI" "indirizzo=$INDIRIZZO"
-        dice avvio.dominio.cloudflare
-        return 1
-    fi
-    STRUTTURA="$(valore_rapporto dettagli.struttura_nginx)"
-    percorsi_nginx "$DOMINIO" "$STRUTTURA"
-    if nome_gia_servito "$DOMINIO"; then
-        dice_errore avvio.dominio.gia_usato "dominio=$DOMINIO"
-        return 1
-    fi
-    return 0
-}
 
 annuncia_pronta() {
     dice_titolo avvio.pronta_titolo
     dice avvio.pronta "indirizzo=$INDIRIZZO_PROCEDURA"
-    if [ -n "$CARTELLA_WEB" ]; then
-        dice avvio.codice_dalla_pagina
-    elif [ "$CODICE_GENERATO" -eq 1 ]; then
+    if [ "$CODICE_GENERATO" -eq 1 ]; then
         dice avvio.codice "codice=$CODICE_ACCESSO"
         dice avvio.codice_conservare
     else
         dice avvio.codice_dalla_riga
     fi
     printf '\n'
-    scrivi_stato_web pronta "$INDIRIZZO_PROCEDURA"
 }
 
-concludi_cartella_web() {
-    # si aspetta che la pagina abbia mostrato il collegamento, poi la cartella si toglie, come utente del sito
-    local ATTESA=0
-    [ -n "$CARTELLA_WEB" ] || return 0
-    avvia_rotellina "$(traduci avvio.web.attesa_visto)"
-    while [ "$ATTESA" -lt 600 ]; do
-        aiuto_python web_leggi "$CARTELLA_WEB" "$GETTONE" visto.json > /dev/null && break
-        sleep 3
-        ATTESA=$((ATTESA + 3))
-    done
-    ferma_rotellina
-    if aiuto_python web_rimuovi "$CARTELLA_WEB"; then
-        annota "cartella web rimossa: $CARTELLA_WEB"
-        dice avvio.web.cartella_rimossa
-    else
-        annota "cartella web non rimossa (contenuto inatteso o permessi): $CARTELLA_WEB"
-        dice avvio.web.cartella_da_rimuovere "percorso=$CARTELLA_WEB"
-    fi
-}
 
 segui_installazione() {
     # chi è davanti al terminale vede anche qui i passi dell'installazione avviata dal browser; Ctrl+C smette di guardare
@@ -417,55 +287,30 @@ principale() {
     prepara_lavoro
     trap 'ferma_rotellina; copia_registri' EXIT
     dice_titolo avvio.titolo "versione=$VERSIONE_LIBERANOS"
-    [ -z "$CARTELLA_WEB" ] || leggi_richiesta_web
     imposta_codice
     avvia_rapporto_web
     esegui_controllo
     stampa_rapporto
-    scrivi_stato_web controllo_finito
 
-    local ESITO MODALITA SERVER_WEB
+    local ESITO MODALITA
     ESITO="$(valore_rapporto esito)"
     MODALITA="$(valore_rapporto modalita)"
-    SERVER_WEB="$(valore_rapporto dettagli.server_web)"
     case "$ESITO" in
         completa|leggera) ;;
         *) fine_bloccata ;;
     esac
+    # solo server vuoti: il controllo si è già fermato su tutto il resto, questa è la seconda serratura
+    [ "$MODALITA" = "vuoto" ] || fine_bloccata
     if [ "$SOLO_CONTROLLO" -eq 1 ]; then
         dice avvio.solo_controllo_fine
         exit 0
     fi
 
-    if [ "$MODALITA" = "in_uso" ] || [ -n "$CARTELLA_WEB" ]; then
-        # dal terminale il sottodominio si chiede prima dell'avviso, così l'elenco delle modifiche lo nomina
-        if [ -n "$CARTELLA_WEB" ]; then
-            consenso_web || exit 1
-            if [ "$SERVER_WEB" = "nginx" ]; then
-                verifica_dominio "$DOMINIO_SCELTO" || { scrivi_stato_web errore "" dominio; exit 1; }
-            fi
-        else
-            if ! interattivo; then
-                dice_errore consenso.serve_terminale
-                exit 1
-            fi
-            if [ "$SERVER_WEB" = "nginx" ]; then
-                chiedi_dominio || exit 1
-            fi
-            consenso_terminale || exit 1
-        fi
-    fi
-
     salva_programma
-    if [ "$SERVER_WEB" = "nginx" ]; then
-        percorso_nginx
-    else
-        percorso_certificato_ip
-    fi
+    percorso_certificato_ip
     attiva_rinnovo
     installa_esecutore
     annuncia_pronta
-    concludi_cartella_web
     segui_installazione
     exit 0
 }

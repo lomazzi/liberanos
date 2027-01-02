@@ -66,22 +66,20 @@ Ogni passo mostra anche le sue sotto-operazioni (le immagini una per una, Python
 
 Se un passo non riesce, la pagina dice quale e perché; «Riprova» riparte dall'inizio e salta ciò che c'è già. Se l'esecuzione del codice non si attiva, la chat funziona lo stesso e lo dice con un avviso.
 
-## Tre modi di partire
+## Due modi di partire
+
+Liberanos è fornito con licenza PolyForm Noncommercial 1.0.0 ed è inteso per essere installato solo ed esclusivamente su server vuoti, cioè appena creati e che non contengono ancora dati dell'utente: deve essere la prima installazione su un VPS appena acquistato. Se vengono rilevati siti, pannelli, database o altri servizi, la procedura si ferma senza modificare nulla e non prosegue. In ogni caso non installare mai questo software su macchine che ospitano già dati personali, progetti o configurazioni: l'installazione su server non vergini è categoricamente sconsigliata e la procedura non la consente. Chi modifica il software per aggirare questo controllo lo fa a proprio esclusivo rischio e responsabilità.
 
 **1. Server nuovo, riga «user data».** Chi crea il VPS incolla nel campo «user data» (o «cloud-init») le righe prodotte da `pagina/riga/`. Contengono un codice di accesso generato nel browser e l'impronta di `scarica.sh`. Al primo avvio il server scarica il rilascio, ne verifica la firma, si controlla e, se è adatto, ottiene un certificato Let's Encrypt sul proprio indirizzo IP. Poi la procedura è su `https://IP/accesso/`.
 
-**2. Console, come root.** Stessa cosa, incollando la riga «console». Il codice di accesso compare sul terminale. Su un server già in uso, da qui passano l'avviso, le due conferme e la parola da scrivere.
-
-**3. Cartella web.** Per chi ha già un sito su nginx in https e preferisce FileZilla: la cartella `liberanos-installa` va caricata nel sito, la pagina chiede di dimostrare la proprietà (un file con un nome dato), raccoglie la prima conferma e mostra un solo comando da eseguire come root. La seconda conferma, la parola e il sottodominio si danno di nuovo nella pagina, dopo il controllo completo. Alla fine la cartella si cancella da sola, solo se contiene esclusivamente i file di Liberanos.
+**2. Console, come root.** Stessa cosa, incollando la riga «console» su un server appena creato in cui non è ancora stato installato nulla. Il codice di accesso compare sul terminale.
 
 ## Cosa decide il controllo
 
 | Esito | Cosa succede |
 |---|---|
 | Server vuoto, adatto | Certificato sull'IP, servizio su 80 e 443 |
-| Già in uso con nginx | Avviso, due conferme, parola; un solo file nginx per un sottodominio, certificato sul sottodominio, servizio su 127.0.0.1 |
-| Già in uso senza server web (solo container) | Avviso, due conferme, parola; poi come il server vuoto |
-| Pannelli, Apache/Caddy/altro sulle porte web, nginx non standard | Blocco |
+| Server non vuoto: pannelli, server web, Docker, database, servizi in ascolto oltre a ssh, contenuti in /var/www | Blocco con l'avvertenza, niente scritto su disco |
 | Qualsiasi voce rossa | Blocco, niente scritto su disco (tutto in /run) |
 
 Prima di tutto Liberanos si procura da solo i programmi di base che mancano (curl, python3, openssl, certificati, iproute2…): chi parte da un server nudo non deve sapere cosa siano. È l'unica cosa che si installa prima del controllo, ed è annunciata sul terminale; il disinstallatore non la toglie, perché senza quei programmi il sistema stesso non sta in piedi. Per il resto, finché il controllo non è superato, sul disco non si scrive nulla. Dopo, ogni modifica finisce in `/var/lib/liberanos/modifiche.log` e `avvio/disinstalla.sh` la ripercorre a ritroso.
@@ -124,8 +122,6 @@ cat /var/lib/liberanos/modifiche.log
 ```
 
 Il codice di accesso compare sul terminale. In alternativa lo si sceglie prima: `LIBERANOS_CODICE='ABCD-EFGH-JKLM' bash ...`.
-
-Su un VPS **già in uso con nginx** serve prima un record A per il sottodominio che punti al server; poi lo stesso comando, da terminale.
 
 Copia di sicurezza e ripristino dal terminale:
 
@@ -195,7 +191,7 @@ avvio/          avvia.sh (partenza), scarica.sh (download firmato), disinstalla.
                 installa_chat.sh (installazione della chat), componi.py (file della chat),
                 azioni.sh e cruscotto.py (richieste della Dashboard, lato root),
                 copia_sicurezza.sh, ripristina.sh, aggiorna.sh, diagnosi.sh,
-                comune.sh, sorveglia.sh, certificato.sh, nginx.sh, consenso.sh, servizio.sh,
+                comune.sh, sorveglia.sh, certificato.sh, nginx.sh, servizio.sh,
                 dopo_rinnovo.sh, aiuti.py
 controllo/      controllo.sh: le 13 verifiche, senza toccare nulla
 servizio/       servizio.py: pagine, verifiche Let's Encrypt, accesso con codice;
@@ -205,7 +201,6 @@ chat/           docker-compose.yml della chat, file della sandbox del codice
 guardrail/      guardrail.py (il servizio tra chat e fornitori), anonimizzazione.py (riconoscimento
                 e segnaposto), approvazione.js (finestra prima dell'invio, nella chat)
 pagina/         comune (tema, logo, lingue, bandiere), controllo, benvenuto, accesso, procedura, dashboard, riga
-cartella-web/   liberanos-installa (pagina PHP per l'installazione da FTP)
 lingue/         it (riferimento), en, fr, de; istruzioni in lingue/LEGGIMI.md
 strumenti/      genera_chiavi.sh, crea_rilascio.sh (Linux/Mac), pubblica.ps1 (Windows),
                 prove_guardrail.py

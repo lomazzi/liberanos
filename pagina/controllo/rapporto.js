@@ -133,10 +133,10 @@
     avviso.className = `avviso ${rapporto.esito}`;
     pulsante.disabled = false;
     if (rapporto.esito !== 'errore') {
-      const inUso = rapporto.esito !== 'blocco' && rapporto.modalita === 'in_uso';
-      avviso.textContent = t(inUso ? 'rapporto.esito.in_uso' : `rapporto.esito.${rapporto.esito}`);
-      if (inUso) {
-        avviso.className = 'avviso leggera';
+      avviso.textContent = t(`rapporto.esito.${rapporto.esito}`);
+      if (rapporto.esito === 'blocco' && rapporto.modalita === 'in_uso') {
+        // server non vuoto: sotto l'esito, l'avvertenza completa
+        avviso.textContent += ' ' + t('comune.solo_server_vuoti');
       }
       return;
     }

@@ -73,7 +73,7 @@
   }
 
   function prosegui() {
-    // il codice passato dalla cartella web (#codice=...) segue l'utente fino alla pagina di accesso
+    // il codice passato nell'indirizzo (#codice=...) segue l'utente fino alla pagina di accesso
     const codice = /(?:^#|&)codice=[A-Za-z0-9-]{10,40}/.test(window.location.hash) ? window.location.hash : '';
     try {
       window.localStorage.setItem('liberanos.benvenuto', 'letto');

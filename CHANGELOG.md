@@ -1,5 +1,12 @@
 # Registro delle versioni
 
+## 0.5.0 - 01/01/2027
+
+- Liberanos è fornito con licenza PolyForm Noncommercial 1.0.0 ed è inteso per essere installato solo ed esclusivamente su server vuoti, cioè appena creati e che non contengono ancora dati dell'utente: deve essere la prima installazione su un VPS appena acquistato. Se vengono rilevati siti, pannelli, database o altri servizi, la procedura si ferma senza modificare nulla e non prosegue.
+- In ogni caso non installare mai questo software su macchine che ospitano già dati personali, progetti o configurazioni: l'installazione su server non vergini è categoricamente sconsigliata e la procedura non la consente. Chi modifica il software per aggirare questo controllo lo fa a proprio esclusivo rischio e responsabilità.
+- Il controllo iniziale riconosce anche i database (MySQL, MariaDB, PostgreSQL, MongoDB, Redis), i servizi in ascolto verso l'esterno oltre a ssh e i contenuti in /var/www.
+- La pagina della riga di avvio riporta la stessa avvertenza.
+
 ## 0.4.2 - 28/12/2026
 
 - IBAN italiano riconosciuto anche senza la sigla IT davanti (es. «60X0542811101000000123456»): vale se con IT, o SM per San Marino, supera il controllo modulo 97. Riconosciuto anche con uno spazio dopo la sigla («IT 60 X054…»). Prima un IBAN scritto così partiva in chiaro e, restando nella storia, ripartiva a ogni messaggio successivo.

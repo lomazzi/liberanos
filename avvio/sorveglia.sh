@@ -37,7 +37,6 @@ esegui_controllo() {
             ultimo_cambio="$adesso"
             [ -t 2 ] && printf '\r\033[K' >&2
             stampate="$(mostra_passi "$registro" "$stampate")"
-            scrivi_stato_web controllo
         fi
         if [ $((adesso - ultimo_cambio)) -ge "$LIMITE_FERMO" ]; then
             tipo="fermo"; secondi="$LIMITE_FERMO"; break
